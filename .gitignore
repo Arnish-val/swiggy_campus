@@ -1,0 +1,16 @@
+# Dependencies
+node_modules/
+
+# Environment secrets (keep local passwords & JWT secrets out of Git!)
+.env
+.env.*
+!.env.example
+
+# Build outputs & logs
+client/dist/
+*.log
+
+# OS & local tooling
+.DS_Store
+Thumbs.db
+.agents/
