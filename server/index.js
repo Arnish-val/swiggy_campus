@@ -11,6 +11,7 @@ const db = require('./db');
 const { authRouter } = require('./auth');
 const { restaurantsRouter, restaurantManageRouter } = require('./restaurants');
 const { ordersRouter, restaurantOrdersRouter } = require('./orders');
+const sponsorshipRouter = require('./sponsorship');
 
 const app = express();
 const PORT = process.env.PORT || 5000;
@@ -41,6 +42,7 @@ app.use('/api/restaurants', restaurantsRouter);
 app.use('/api/orders', ordersRouter);
 app.use('/api/restaurant', restaurantOrdersRouter);
 app.use('/api/restaurant', restaurantManageRouter);
+app.use('/api', sponsorshipRouter); // Campus Connect sponsorship marketplace
 
 // Catch-all 404 handler for unknown API routes
 app.use('/api', (req, res) => {

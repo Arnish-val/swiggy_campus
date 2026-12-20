@@ -7,6 +7,14 @@
 import React, { useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../AuthContext';
+import { PORTAL_HOME } from '../lib/status';
+
+// One-click demo logins for judges (accounts come from seed.js + seed.sponsorship.js)
+const DEMO_ACCOUNTS = [
+  { label: 'Student organiser', email: 'student@campus.com' },
+  { label: 'Restaurant (₹1k–5k budget)', email: 'owner5@campus.com' },
+  { label: 'Swiggy verifier', email: 'verifier@campus.com' },
+];
 
 export default function Login() {
   const [mode, setMode] = useState('login');
@@ -36,15 +44,34 @@ export default function Login() {
         loggedInUser = await register({ name, email, phone, password, role });
       }
 
-      if (redirectTo && loggedInUser.role === 'customer') {
-        navigate(redirectTo, { replace: true });
-      } else if (loggedInUser.role === 'restaurant') {
-        navigate('/dashboard', { replace: true });
-      } else {
-        navigate('/', { replace: true });
-      }
+      goAfterLogin(loggedInUser);
     } catch (err) {
       setError(err.message);
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  function goAfterLogin(loggedInUser) {
+    if (redirectTo && (loggedInUser.role === 'customer' || redirectTo.startsWith('/campus'))) {
+      navigate(redirectTo, { replace: true });
+    } else if (loggedInUser.role === 'restaurant') {
+      navigate('/dashboard', { replace: true });
+    } else if (loggedInUser.role === 'verifier') {
+      navigate(PORTAL_HOME.verifier, { replace: true });
+    } else {
+      navigate('/', { replace: true });
+    }
+  }
+
+  async function handleDemoLogin(demoEmail) {
+    setError('');
+    setSubmitting(true);
+    try {
+      const loggedInUser = await login(demoEmail, 'password123');
+      navigate(PORTAL_HOME[loggedInUser.role] || '/', { replace: true });
+    } catch (err) {
+      setError(`${err.message}. Did you run the sponsorship seed?`);
     } finally {
       setSubmitting(false);
     }
@@ -166,6 +193,21 @@ export default function Login() {
           Owner (Biryani Junction): <code>owner1@campus.com</code>
         </div>
       </div>
+
+      <aside className="demo-switcher card" aria-label="Demo mode">
+        <strong>Demo · Campus Connect</strong>
+        {DEMO_ACCOUNTS.map((account) => (
+          <button
+            key={account.email}
+            type="button"
+            className="btn btn-outline btn-sm"
+            disabled={submitting}
+            onClick={() => handleDemoLogin(account.email)}
+          >
+            {account.label}
+          </button>
+        ))}
+      </aside>
     </div>
   );
 }

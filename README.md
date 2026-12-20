@@ -23,7 +23,8 @@ Create the database, load the schema, and seed sample data:
 ```bash
 psql -U postgres -c "CREATE DATABASE swiggy_campus;"
 psql -U postgres -d swiggy_campus -f schema.sql
-node seed.js
+psql -U postgres -d swiggy_campus -f sponsorship.sql   # Campus Connect sponsorship tables (re-runnable)
+npm run seed                                          # seed.js, then seed.sponsorship.js
 npm run dev
 ```
 
@@ -53,6 +54,19 @@ Password for all seeded accounts: **`password123`**
 | Restaurant Owner | `owner3@campus.com` | Wok & Roll |
 | Restaurant Owner | `owner4@campus.com` | Pizza Point |
 | Restaurant Owner | `owner5@campus.com` | Chai & Chill |
+
+**Campus Connect (sponsorship marketplace).** The login page also has a one-click **Demo** switcher.
+
+| Role | Email | Notes |
+|---|---|---|
+| Student organiser | `student@campus.com` | Cultural Committee, COEP Pune |
+| Student organiser | `ananya@campus.com` | Tech Club, IIT Bombay |
+| Student organiser | `kabir@campus.com` | Sports Council, NIT Karnataka (college pending) |
+| Small sponsor | `owner5@campus.com` | Chai & Chill, ₹1,000–5,000 budget |
+| Large sponsor | `owner1@campus.com` | Biryani Junction, ₹20,000–80,000 budget |
+| Swiggy verifier | `verifier@campus.com` | Verification queue |
+
+Plan: `docs/SPONSORSHIP_PLAN.md` · Defaults and open questions: `docs/ASSUMPTIONS.md`
 
 ---
 
