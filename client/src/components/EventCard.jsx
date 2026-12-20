@@ -34,11 +34,11 @@ export default function EventCard({ event, showStatus = false }) {
     <article className="card ui-card event-card">
       <div className="event-card-top">
         <div>
-          <h3>
+          <h2>
             <Link to={`/campus/events/${event.id}`} className="stretched">
               {event.name}
             </Link>
-          </h3>
+          </h2>
           <p className="muted">
             {event.college_name} · {event.city} · {formatDate(event.event_date)}
           </p>

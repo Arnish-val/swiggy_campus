@@ -75,3 +75,20 @@ Where the brief or the spec is silent, the default chosen is recorded here. Ever
 - The verification policy: what proof is enough to verify a college or an event. The UI states "Review policy is configurable".
 - Whether in-kind value should count toward budget fit.
 - Proposal expiry length, and whether expired threads can be reopened.
+
+## What is not built
+
+- **Real payments.** Money is only tracked; the agreement says parties settle directly.
+- **File upload for evidence.** Links only. Upload needs a storage choice (and `multer`).
+- **Restaurant-initiated proposals** ("express interest"). The data model supports it (`initiated_by`).
+- **Real Swiggy data.** There is no connection to Swiggy transactions. The `SWIGGY_TRANSACTIONS` source exists in the schema for it, and every seeded metric is `DEMO_SAMPLE`.
+- **Email or push notifications.** In-app bell only, polled every 30 s.
+- **Existing-app hardening** from the first review (API URL from env, rate limiting, `helmet`, restaurant sign-up approval). Out of scope for this feature.
+- **A client test suite.** The API is tested, and the UI was checked in a real browser plus an axe-core scan with zero violations on every Campus Connect page.
+
+## Accessibility notes (Phase E)
+
+- axe-core (WCAG 2 A/AA + best practice) reports zero violations on all Campus Connect pages as student, restaurant and verifier, at desktop and 390 px widths.
+- Swiggy orange (#fc8019) is 2.3-2.5:1 on white, so Campus Connect text and buttons use #b84a00 / #c2490a (5.2 / 4.9:1). The existing food-ordering pages keep the brand orange.
+- Dialogs are native `<dialog>`: Escape closes and focus returns to the trigger. Keyboard focus is outlined everywhere. The scrollable journey tracker is keyboard focusable.
+- Not done: a screen-reader listening pass.

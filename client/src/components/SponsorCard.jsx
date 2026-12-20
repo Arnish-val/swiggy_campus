@@ -13,7 +13,7 @@ export default function SponsorCard({ sponsor, action }) {
     <article className="card ui-card sponsor-card">
       <div className="event-card-top">
         <div>
-          <h3>{sponsor.name}</h3>
+          <h2>{sponsor.name}</h2>
           <p className="muted">{sponsor.cuisine} · {sponsor.location}</p>
         </div>
         {sponsor.fits_budget === true && <span className="chip chip-green"><span aria-hidden="true">✓</span> Budget fits</span>}

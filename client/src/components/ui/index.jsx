@@ -134,7 +134,7 @@ export function Skeleton({ lines = 3 }) {
 export function Stepper({ steps, current, label = 'Progress' }) {
   return (
     <nav aria-label={label}>
-      <ol className="ui-stepper">
+      <ol className="ui-stepper" tabIndex={0} aria-label={label}>
         {steps.map((step, i) => {
           const state = i < current ? 'done' : i === current ? 'current' : 'todo';
           return (

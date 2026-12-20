@@ -1690,8 +1690,8 @@ select {
   gap: var(--space-3);
 }
 
-.event-card h3,
-.sponsor-card h3 {
+.event-card h2,
+.sponsor-card h2 {
   font-size: 1.05rem;
 }
 
@@ -2515,3 +2515,13 @@ select {
   .header-nav { flex-wrap: wrap; justify-content: flex-end; gap: 8px; min-width: 0; }
   .user-pill { min-width: 0; max-width: 100%; }
 }
+
+/* ---- Phase E: contrast. Brand orange (#fc8019) is 2.3-2.5:1 as text or as a white-text button
+   background, below the 4.5:1 minimum. Darker shades are used only for text and Campus Connect buttons. */
+:root { --orange-text: #b84a00; --orange-btn: #c2490a; --orange-btn-hover: #a83f06; --danger-btn: #d32f3c; }
+.brand-text span, .eyebrow, .campus-nav a.active, .pkg-cash { color: var(--orange-text); }
+.campus-page .btn-primary { background-color: var(--orange-btn); }
+.campus-page .btn-primary:hover:not(:disabled) { background-color: var(--orange-btn-hover); }
+.campus-page .btn-danger { background-color: var(--danger-btn); }
+:focus-visible { outline: 3px solid var(--blue); outline-offset: 2px; }
+.campus-page .btn-red { background-color: var(--danger-btn); }

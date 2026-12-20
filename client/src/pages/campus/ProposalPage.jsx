@@ -88,9 +88,9 @@ function ProposalBody({ p, reload }) {
               <p>+ {offer.inkind_description}{offer.inkind_value ? ` (worth ${formatMoney(offer.inkind_value)})` : ''}</p>
             )}
             <BudgetFit restaurant={p.restaurant} amount={offer.cash_amount} />
-            <h3 className="subhead">Deliverables ({offer.deliverables.length})</h3>
+            <h2 className="subhead">Deliverables ({offer.deliverables.length})</h2>
             <DeliverablesList items={offer.deliverables} compact />
-            <h3 className="subhead">ROI snapshot</h3>
+            <h2 className="subhead">ROI snapshot</h2>
             <RoiPanel compact audience={audience} audienceVerified={p.event.verified_registrations != null}
               cost={offer.cash_amount + offer.inkind_value} />
             <ActionBar p={p} onOpen={setModal} />

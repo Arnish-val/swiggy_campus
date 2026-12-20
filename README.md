@@ -72,6 +72,11 @@ Plan: `docs/SPONSORSHIP_PLAN.md` · Defaults and open questions: `docs/ASSUMPTIO
 
 ---
 
+## Campus Connect (sponsorship marketplace)
+
+Students create verified college events and sponsorship packages; restaurants discover events, evaluate ROI, negotiate, confirm an agreement, run a campaign and see results.
+Setup, logins and a 5-minute walkthrough: [`docs/DEMO_SCRIPT.md`](docs/DEMO_SCRIPT.md). Design and every guess made: [`docs/SPONSORSHIP_PLAN.md`](docs/SPONSORSHIP_PLAN.md), [`docs/ASSUMPTIONS.md`](docs/ASSUMPTIONS.md).
+
 ## API Endpoints
 
 | Method | Endpoint | Auth | Purpose |
