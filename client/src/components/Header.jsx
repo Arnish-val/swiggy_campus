@@ -9,6 +9,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../AuthContext';
 import { useCart } from '../CartContext';
 import { PORTAL_HOME } from '../lib/status';
+import NotificationBell from './NotificationBell';
 
 export default function Header() {
   const { user, isAuthenticated, logout } = useAuth();
@@ -93,6 +94,7 @@ export default function Header() {
             </>
           )}
 
+          {isAuthenticated && <NotificationBell key={user.id} />}
           {isAuthenticated ? (
             <div className="user-pill">
               <span>Hi, {user.name.split(' ')[0]}</span>

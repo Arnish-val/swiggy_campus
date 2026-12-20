@@ -27,6 +27,8 @@ import EventDetail from './pages/campus/EventDetail';
 import SponsorDiscovery from './pages/campus/SponsorDiscovery';
 import BudgetSetup from './pages/campus/BudgetSetup';
 import EventMarketplace from './pages/campus/EventMarketplace';
+import ProposalsList from './pages/campus/ProposalsList';
+import ProposalPage from './pages/campus/ProposalPage';
 
 // Wraps a page in the role guard
 const only = (roles, page) => <RequireRole roles={roles}>{page}</RequireRole>;
@@ -57,6 +59,8 @@ export default function App() {
               <Route path="/campus/restaurant/budget" element={only(['restaurant'], <BudgetSetup />)} />
               <Route path="/campus/events" element={only(['restaurant'], <EventMarketplace />)} />
               <Route path="/campus/events/:id" element={only(['customer', 'restaurant', 'verifier'], <EventDetail />)} />
+              <Route path="/campus/proposals" element={only(['customer', 'restaurant'], <ProposalsList />)} />
+              <Route path="/campus/proposals/:id" element={only(['customer', 'restaurant'], <ProposalPage />)} />
               <Route path="/campus/verify" element={only(['verifier'], <VerifyQueue />)} />
               <Route path="*" element={<Navigate to="/" replace />} />
             </Routes>

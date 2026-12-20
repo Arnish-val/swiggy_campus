@@ -1,8 +1,8 @@
 /**
  * RestaurantHome.jsx
  * Restaurant sponsor dashboard (/campus/restaurant): journey tracker, editable budget
- * card and the top recommended events for the saved budget.
- * (Proposals, live campaigns and analytics are added in Phases C-D.)
+ * card, proposals awaiting a response and the top recommended events.
+ * (Live campaigns and analytics are added in Phase D.)
  */
 
 import React from 'react';
@@ -13,13 +13,23 @@ import { JOURNEYS } from '../../lib/status';
 import { formatMoney } from '../../lib/format';
 import CampusNav from '../../components/CampusNav';
 import EventCard from '../../components/EventCard';
+import ProposalRow from '../../components/ProposalRow';
 import { Card, EmptyState, ErrorState, Skeleton, Stepper } from '../../components/ui';
 
 export default function RestaurantHome() {
   const me = useApi('/sponsorship/me');
   const recommended = useApi('/events?sort=match&limit=3');
   const config = useConfig();
+  const proposals = useApi('/proposals');
   const sponsor = me.data?.sponsorProfile;
+  const list = proposals.data || [];
+  const needsResponse = list.filter((p) => p.needs_action);
+  const active = list.filter((p) => ['PROPOSAL_SENT', 'NEGOTIATION', 'ACCEPTED'].includes(p.status));
+  // Journey: 0 budget, 1 discover, 3 review proposals, 4 negotiate, 5 confirm agreement
+  const step = !sponsor ? 0
+    : list.some((p) => p.status === 'ACCEPTED') ? 5
+    : list.some((p) => p.status === 'NEGOTIATION') ? 4
+    : needsResponse.length ? 3 : 1;
 
   return (
     <div className="container campus-page">
@@ -30,7 +40,7 @@ export default function RestaurantHome() {
       </header>
 
       <Card>
-        <Stepper steps={JOURNEYS.restaurant} current={sponsor ? 1 : 0} label="Your sponsorship journey" />
+        <Stepper steps={JOURNEYS.restaurant} current={step} label="Your sponsorship journey" />
       </Card>
 
       {me.loading && <Card><Skeleton /></Card>}
@@ -59,6 +69,21 @@ export default function RestaurantHome() {
             </EmptyState>
           )}
         </Card>
+      )}
+
+      {active.length > 0 && (
+        <section className="campus-page">
+          <div className="section-head">
+            <h2 className="section-title">
+              Proposals{needsResponse.length ? ` · ${needsResponse.length} need${needsResponse.length === 1 ? 's' : ''} your response` : ''}
+            </h2>
+            <Link className="btn btn-ghost btn-sm" to="/campus/proposals">See all</Link>
+          </div>
+          <ul className="proposal-list">
+            {active.sort((a, b) => Number(b.needs_action) - Number(a.needs_action)).slice(0, 5)
+              .map((p) => <ProposalRow key={p.id} proposal={p} />)}
+          </ul>
+        </section>
       )}
 
       <section className="campus-page">

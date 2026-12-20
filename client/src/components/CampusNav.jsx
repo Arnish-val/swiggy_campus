@@ -12,10 +12,12 @@ const LINKS = {
     ['/campus/student', 'Dashboard'],
     ['/campus/student/events/new', 'Create event'],
     ['/campus/sponsors', 'Find sponsors'],
+    ['/campus/proposals', 'Proposals'],
   ],
   restaurant: [
     ['/campus/restaurant', 'Dashboard'],
     ['/campus/events', 'Event marketplace'],
+    ['/campus/proposals', 'Proposals'],
     ['/campus/restaurant/budget', 'Budget & goals'],
   ],
   verifier: [['/campus/verify', 'Verification queue']],

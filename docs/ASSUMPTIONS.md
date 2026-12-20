@@ -50,6 +50,13 @@ Where the brief or the spec is silent, the default chosen is recorded here. Ever
 | Marketplace scope | Only `VERIFIED` events with a date today or later. | `events.js` |
 | Restaurant without a budget | The marketplace still lists events, but without match scores or the budget filter, and shows a "Set your budget" banner. | `events.js` |
 | Recommended events / sponsors | Served by the list endpoints, sorted by match with a `limit` (`GET /events?sort=match&limit=3`, `GET /sponsors?eventId=…&limit=3`), not by separate `/recommended-*` endpoints. | client |
+| Who sends proposals | Organisers only, by sending one of their packages. Restaurant-initiated "express interest" was marked "if time permits" in the brief and is not built. The `initiated_by` column is ready for it. | `proposals.js` |
+| Who can withdraw | Only the sender of the current offer. The other party can accept, counter or reject. | `proposals.js` |
+| Proposal expiry | 14 days from sending, reset by every counteroffer, applied lazily on read. Expired threads cannot be reopened; the organiser can send a new proposal. | config, `proposals.js` |
+| Editing a package after sending | Allowed. Sent proposals keep their own snapshot in `offer_versions`. Deleting a package keeps the proposal history (`package_id` becomes NULL). | `events.js` |
+| Accepting | Creates the agreement at once (`AWAITING_CONFIRMATION`) from the accepted offer. Both parties confirm it in Phase D. | `proposals.js` |
+| ROI inputs | Audience = verified registrations when available, otherwise estimated footfall (the panel says which). Cost = cash + in-kind value. | `roi.js` |
+| Notification polling | Every 30 s while logged in. | `NotificationBell.jsx` |
 | Student-added colleges | Visible only to the student who added them until a verifier approves them. | `profiles.js` |
 | Who reviews evidence | The counterparty of the deliverable's owner. The verifier reviews event-verification evidence only. | Phase D |
 

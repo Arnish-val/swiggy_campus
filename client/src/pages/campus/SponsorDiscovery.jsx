@@ -2,7 +2,7 @@
  * SponsorDiscovery.jsx
  * Students browse restaurant sponsors (/campus/sponsors). Choosing one of their events
  * ranks sponsors by match score and can hide sponsors whose budget does not fit.
- * (The "Send proposal" action arrives in Phase C.)
+ * With an event chosen, each card has a "Send proposal" action.
  */
 
 import React, { useEffect, useState } from 'react';
@@ -11,6 +11,7 @@ import useApi from '../../lib/useApi';
 import useConfig from '../../lib/useConfig';
 import CampusNav from '../../components/CampusNav';
 import SponsorCard from '../../components/SponsorCard';
+import SendProposal from '../../components/SendProposal';
 import { Card, EmptyState, ErrorState, Field, Skeleton } from '../../components/ui';
 
 export default function SponsorDiscovery() {
@@ -20,6 +21,7 @@ export default function SponsorDiscovery() {
   const [filters, setFilters] = useState({ city: '', category: '', q: '', budgetFits: true });
   const [applied, setApplied] = useState(filters);
   const eventId = params.get('eventId') || '';
+  const selectedEvent = (myEvents.data || []).find((ev) => String(ev.id) === eventId);
 
   // Debounce typing in the filters
   useEffect(() => {
@@ -80,7 +82,10 @@ export default function SponsorDiscovery() {
             </p>
           )}
           <div className="card-grid">
-            {sponsors.data.map((s) => <SponsorCard key={s.restaurant_id} sponsor={s} />)}
+            {sponsors.data.map((s) => (
+              <SponsorCard key={s.restaurant_id} sponsor={s}
+                action={selectedEvent && <SendProposal event={selectedEvent} sponsor={s} />} />
+            ))}
           </div>
         </>
       )}

@@ -5,10 +5,10 @@
  *   recommended sponsors, edit / find-sponsor actions
  * - restaurant: match score for their budget and a credibility panel (approved evidence only)
  * - verifier: read-only view of everything
- * (Packages, proposals and the ROI estimator are added in Phase C.)
+ * Organisers build packages here; restaurants see packages with the ROI estimator.
  */
 
-import React from 'react';
+import React, { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import useApi from '../../lib/useApi';
 import useConfig from '../../lib/useConfig';
@@ -16,6 +16,10 @@ import { formatDate, formatMoney } from '../../lib/format';
 import CampusNav from '../../components/CampusNav';
 import { Audience } from '../../components/EventCard';
 import SponsorCard from '../../components/SponsorCard';
+import SendProposal from '../../components/SendProposal';
+import ProposalRow from '../../components/ProposalRow';
+import RoiPanel from '../../components/RoiPanel';
+import { PackageBuilder, PackageCard } from '../../components/Packages';
 import {
   Card, EmptyState, ErrorState, MatchScore, Skeleton, StatusChip, Stepper, VerifiedBadge,
 } from '../../components/ui';
@@ -87,6 +91,8 @@ function EventBody({ event }) {
       </div>
 
       {isRestaurant && <Credibility event={event} />}
+      {isRestaurant && <SponsorPackages event={event} />}
+      {event.is_owner && <EventProposals event={event} />}
     </>
   );
 }
@@ -118,15 +124,78 @@ function OwnerPanel({ event }) {
       </Card>
 
       <Card>
+        <PackageBuilder event={event} />
+      </Card>
+
+      <Card>
         <h2 className="section-title">Recommended sponsors</h2>
         {sponsors.loading && <Skeleton />}
         {sponsors.error && <ErrorState message={sponsors.error} onRetry={sponsors.reload} />}
         {sponsors.data?.length === 0 && <EmptyState icon="🤝" title="No sponsors yet" />}
         {sponsors.data?.length > 0 && (
           <div className="card-grid">
-            {sponsors.data.map((s) => <SponsorCard key={s.restaurant_id} sponsor={s} />)}
+            {sponsors.data.map((s) => (
+              <SponsorCard key={s.restaurant_id} sponsor={s} action={<SendProposal event={event} sponsor={s} />} />
+            ))}
           </div>
         )}
+      </Card>
+    </>
+  );
+}
+
+/** Organiser: proposals sent for this event. */
+function EventProposals({ event }) {
+  const { data } = useApi('/proposals');
+  const mine = (data || []).filter((p) => p.event_id === event.id);
+  if (mine.length === 0) return null;
+  return (
+    <Card>
+      <h2 className="section-title">Proposals for this event</h2>
+      <ul className="proposal-list">{mine.map((p) => <ProposalRow key={p.id} proposal={p} />)}</ul>
+    </Card>
+  );
+}
+
+/** Restaurant: the event's packages, any proposal already received, and the ROI estimator. */
+function SponsorPackages({ event }) {
+  const packages = useApi(`/events/${event.id}/packages`);
+  const proposals = useApi('/proposals');
+  const [selected, setSelected] = useState(null);
+  const existing = (proposals.data || []).filter((p) => p.event_id === event.id);
+  const pkg = selected || packages.data?.[0];
+  const audience = event.verified_registrations ?? event.expected_footfall;
+
+  return (
+    <>
+      {existing.length > 0 && (
+        <Card>
+          <h2 className="section-title">Proposals from this organiser</h2>
+          <ul className="proposal-list">{existing.map((p) => <ProposalRow key={p.id} proposal={p} />)}</ul>
+        </Card>
+      )}
+      <Card>
+        <h2 className="section-title">Sponsorship packages</h2>
+        {packages.loading && <Skeleton />}
+        {packages.error && <ErrorState message={packages.error} onRetry={packages.reload} />}
+        {packages.data?.length === 0 && <p className="muted">The organiser has not published packages yet.</p>}
+        {packages.data?.length > 0 && (
+          <div className="card-grid">
+            {packages.data.map((p) => (
+              <PackageCard key={p.id} pkg={p}>
+                <button type="button" className={`btn btn-sm ${pkg?.id === p.id ? 'btn-primary' : 'btn-outline'}`}
+                  aria-pressed={pkg?.id === p.id} onClick={() => setSelected(p)}>
+                  {pkg?.id === p.id ? 'Estimating ROI' : 'Estimate ROI'}
+                </button>
+              </PackageCard>
+            ))}
+          </div>
+        )}
+      </Card>
+      <Card>
+        <h2 className="section-title">ROI estimator{pkg ? `: ${pkg.name} package` : ''}</h2>
+        <RoiPanel audience={audience} audienceVerified={event.verified_registrations != null}
+          cost={pkg ? pkg.cash_amount + pkg.inkind_value : event.funding_needed} />
       </Card>
     </>
   );

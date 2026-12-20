@@ -5,7 +5,7 @@
  * Pages should use these instead of hand-rolling buttons, chips, fields and states.
  */
 
-import React, { createContext, useCallback, useContext, useId, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useId, useRef, useState } from 'react';
 import { stageInfo } from '../../lib/status';
 
 const BUTTON_VARIANTS = {
@@ -213,6 +213,36 @@ export function DecisionBar({ onDecide, approveLabel = 'Approve', rejectLabel = 
         </Button>
       </div>
     </div>
+  );
+}
+
+/**
+ * Modal built on the native <dialog>: focus trapping, Esc to close and the backdrop
+ * come from the browser. Children only render while open, so forms reset each time.
+ */
+export function Modal({ open, onClose, title, children, footer, wide = false }) {
+  const ref = useRef(null);
+  const titleId = useId();
+  useEffect(() => {
+    const dialog = ref.current;
+    if (open && !dialog.open) dialog.showModal();
+    if (!open && dialog.open) dialog.close();
+  }, [open]);
+  return (
+    <dialog ref={ref} className={`modal ${wide ? 'modal-wide' : ''}`} aria-labelledby={titleId} onClose={onClose}>
+      {open && (
+        <>
+          <header className="modal-head">
+            <h2 id={titleId}>{title}</h2>
+            <button type="button" className="btn btn-ghost btn-sm" onClick={onClose} aria-label="Close">
+              ✕
+            </button>
+          </header>
+          <div className="modal-body">{children}</div>
+          {footer && <footer className="modal-foot">{footer}</footer>}
+        </>
+      )}
+    </dialog>
   );
 }
 

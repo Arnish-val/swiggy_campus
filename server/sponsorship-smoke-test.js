@@ -46,6 +46,7 @@ async function runTests() {
 
   let tempUserId = null;
   let tempCollegeId = null;
+  const tempProposalIds = [];
 
   try {
     // 1. Verifier cannot be self-registered
@@ -142,8 +143,70 @@ async function runTests() {
     assert.equal((await api('PUT', '/sponsorship/sponsor-profile', org, { budgetMin: 0, budgetMax: 1 })).status, 403);
     assert.equal((await api('PUT', '/sponsorship/sponsor-profile', smallCafe, { budgetMin: 5000, budgetMax: 1000 })).status, 400);
 
+    // 9. Packages
+    const deliverable = { type: 'COUPONS', description: '200 coupons at the entry desk', quantity: 200 };
+    const pkgBody = (name, cash) => ({ name, cashAmount: cash, deliverables: [deliverable, { type: 'LOGO', description: 'Logo on banner' }] });
+    assert.equal((await api('POST', `/events/${eventId}/packages`, org, { ...pkgBody('Bad', 100), deliverables: [{ type: 'NOPE', description: 'x' }] })).status, 400);
+    assert.equal((await api('POST', `/events/${eventId}/packages`, smallCafe, pkgBody('X', 100))).status, 403, 'Restaurants cannot add packages');
+    const bronze = (await api('POST', `/events/${eventId}/packages`, org, pkgBody('Bronze', 3000))).body;
+    assert.equal(bronze.deliverables.length, 2);
+    await api('POST', `/events/${eventId}/packages`, org, pkgBody('Silver', 5000));
+    await api('POST', `/events/${eventId}/packages`, org, pkgBody('Gold', 8000));
+    assert.equal((await api('POST', `/events/${eventId}/packages`, org, pkgBody('Platinum', 9000))).status, 400, 'Max 3 packages');
+    assert.equal((await api('PUT', `/packages/${bronze.id}`, student, pkgBody('Hijack', 1))).status, 404, 'Cannot edit others\' packages');
+    assert.equal((await api('GET', `/events/${eventId}/packages`, smallCafe)).body.length, 3);
+
+    // 10. Proposal + negotiation (append-only history, turn-taking)
+    const sent = await api('POST', '/proposals', org, { eventId, restaurantId: 5, packageId: bronze.id, message: 'Would love chai at our coding night!' });
+    assert.equal(sent.status, 201);
+    const pid = sent.body.id;
+    tempProposalIds.push(pid);
+    assert.equal(sent.body.status, 'PROPOSAL_SENT');
+    assert.deepEqual(sent.body.can, { accept: false, reject: false, counter: false, withdraw: true });
+    assert.equal((await api('POST', '/proposals', org, { eventId, restaurantId: 5, packageId: bronze.id })).status, 409, 'One open thread per pair');
+    assert.equal((await api('POST', `/proposals/${pid}/accept`, org)).status, 403, 'Sender cannot accept own offer');
+    assert.equal((await api('GET', `/proposals/${pid}`, bigSponsor)).status, 404, 'Other restaurants cannot read it');
+    assert.equal((await api('GET', `/proposals/${pid}`, student)).status, 404, 'Other organisers cannot read it');
+    assert.ok((await api('GET', '/proposals', smallCafe)).body.some((p) => p.id === pid && p.needs_action));
+
+    const c1 = await api('POST', `/proposals/${pid}/counter`, smallCafe, { cashAmount: 2000, deliverables: [deliverable], message: 'Coupons only please' });
+    assert.equal(c1.body.status, 'NEGOTIATION');
+    assert.equal((await api('POST', `/proposals/${pid}/counter`, smallCafe, { cashAmount: 1500 })).status, 403, 'Must wait for a reply');
+    assert.equal((await api('POST', `/proposals/${pid}/counter`, org, { cashAmount: -1 })).status, 400);
+    await api('POST', `/proposals/${pid}/counter`, org, { cashAmount: 2500, deliverables: [deliverable], message: 'Meet in the middle?' });
+    const accepted = await api('POST', `/proposals/${pid}/accept`, smallCafe);
+    assert.equal(accepted.body.status, 'ACCEPTED');
+    assert.equal(accepted.body.stage, 'ACCEPTED');
+    assert.deepEqual(accepted.body.offers.map((o) => [o.version_no, o.action, o.cash_amount]),
+      [[1, 'PROPOSE', 3000], [2, 'COUNTER', 2000], [3, 'COUNTER', 2500], [4, 'ACCEPT', 2500]], 'Full history kept');
+    const agreement = await db.query('SELECT final_cash, status FROM agreements WHERE proposal_id = $1', [pid]);
+    assert.deepEqual(agreement.rows[0], { final_cash: 2500, status: 'AWAITING_CONFIRMATION' });
+    assert.equal((await api('POST', `/proposals/${pid}/counter`, org, { cashAmount: 1 })).status, 400, 'Accepted proposals are final');
+
+    // 11. Withdraw, then re-propose to the same restaurant
+    const second = await api('POST', '/proposals', org, { eventId, restaurantId: 3, packageId: bronze.id });
+    tempProposalIds.push(second.body.id);
+    assert.equal((await api('POST', `/proposals/${second.body.id}/withdraw`, org)).body.status, 'WITHDRAWN');
+    const again = await api('POST', '/proposals', org, { eventId, restaurantId: 3, packageId: bronze.id });
+    assert.equal(again.status, 201, 'Can re-propose after a closed thread');
+    tempProposalIds.push(again.body.id);
+
+    // 12. Notifications + ROI
+    const bell = await api('GET', '/notifications', org);
+    assert.ok(bell.body.unread > 0 && bell.body.items.some((n) => n.title.includes('accepted')));
+    await api('POST', '/notifications/read-all', org);
+    assert.equal((await api('GET', '/notifications', org)).body.unread, 0);
+    const roi = await api('POST', '/roi/estimate', smallCafe, { audience: 90, cost: 2500 });
+    assert.equal(roi.body.label, 'ESTIMATED');
+    assert.equal((await api('POST', '/roi/estimate', smallCafe, { audience: 0, cost: 1 })).status, 400);
+
     console.log('All sponsorship API smoke tests passed!');
   } finally {
+    if (tempProposalIds.length) {
+      await db.query('DELETE FROM agreements WHERE proposal_id = ANY($1)', [tempProposalIds]);
+      await db.query('DELETE FROM proposals WHERE id = ANY($1)', [tempProposalIds]);
+      await db.query('DELETE FROM notifications WHERE link = ANY($1)', [tempProposalIds.map((id) => `/campus/proposals/${id}`)]);
+    }
     if (tempUserId) {
       await db.query('DELETE FROM events WHERE organiser_id = $1', [tempUserId]);
       await db.query('DELETE FROM users WHERE id = $1', [tempUserId]);

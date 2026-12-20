@@ -3,7 +3,7 @@
  * College events: organiser create / edit / submit, evidence links, the restaurant
  * event marketplace (filters + match scores) and the event detail view.
  * Visibility: drafts and pending events are visible to their organiser and verifiers only.
- * (Sponsorship packages arrive in Phase C.)
+ * Packages (up to 3 tiers per event, each with deliverable templates) also live here.
  */
 
 const express = require('express');
@@ -12,7 +12,7 @@ const config = require('../config/sponsorship');
 const { requireAuth, requireRole } = require('../auth');
 const { transition } = require('./status');
 const { scoreMatch, fitsBudget, eventAsk } = require('./matching');
-const { httpError, route, str, int, idParam, ownRestaurantId } = require('./util');
+const { httpError, route, str, int, idParam, ownRestaurantId, parseTerms } = require('./util');
 
 const router = express.Router();
 
@@ -217,6 +217,76 @@ router.get('/events/:id/evidence', requireAuth, route(async (req, res) => {
     [event.id]
   );
   return res.json(result.rows);
+}));
+
+/* ---------- Sponsorship packages ---------- */
+
+const PACKAGE_COLUMNS = 'id, event_id, name, cash_amount, inkind_description, inkind_value, description, deliverables';
+
+/** Validates a package body: name + money terms + deliverables. */
+function parsePackage(body) {
+  const name = str(body.name, 80);
+  if (!name) throw httpError(400, 'Package name is required');
+  return { name, description: str(body.description) || null, ...parseTerms(body) };
+}
+
+/** Loads a package whose event belongs to this organiser and is still open for changes. */
+async function loadOwnPackage(packageId, userId) {
+  const pkg = (await db.query(
+    `SELECT p.id, p.event_id, e.status FROM sponsorship_packages p JOIN events e ON e.id = p.event_id
+     WHERE p.id = $1 AND e.organiser_id = $2`,
+    [packageId, userId]
+  )).rows[0];
+  if (!pkg) throw httpError(404, 'Package not found');
+  if (['CLOSED', 'CANCELLED'].includes(pkg.status)) throw httpError(400, 'This event is closed');
+  return pkg;
+}
+
+// GET /api/events/:id/packages — anyone who can see the event
+router.get('/events/:id/packages', requireAuth, route(async (req, res) => {
+  const { event } = await loadVisibleEvent(idParam(req.params.id), req.user);
+  const result = await db.query(
+    `SELECT ${PACKAGE_COLUMNS} FROM sponsorship_packages WHERE event_id = $1 ORDER BY cash_amount, id`,
+    [event.id]
+  );
+  return res.json(result.rows);
+}));
+
+// POST /api/events/:id/packages — organiser adds a tier (max per event in config)
+router.post('/events/:id/packages', requireAuth, requireRole('customer'), route(async (req, res) => {
+  const event = await loadOwnEvent(idParam(req.params.id), req.user.id);
+  if (['CLOSED', 'CANCELLED'].includes(event.status)) throw httpError(400, 'This event is closed');
+  const count = (await db.query('SELECT COUNT(*)::int AS n FROM sponsorship_packages WHERE event_id = $1', [event.id])).rows[0].n;
+  if (count >= config.MAX_PACKAGES_PER_EVENT) {
+    throw httpError(400, `An event can have at most ${config.MAX_PACKAGES_PER_EVENT} packages`);
+  }
+  const p = parsePackage(req.body);
+  const result = await db.query(
+    `INSERT INTO sponsorship_packages (event_id, name, cash_amount, inkind_description, inkind_value, description, deliverables)
+     VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING ${PACKAGE_COLUMNS}`,
+    [event.id, p.name, p.cash_amount, p.inkind_description, p.inkind_value, p.description, JSON.stringify(p.deliverables)]
+  );
+  return res.status(201).json(result.rows[0]);
+}));
+
+// PUT /api/packages/:id — edit a tier. Proposals already sent keep their own snapshot of the terms.
+router.put('/packages/:id', requireAuth, requireRole('customer'), route(async (req, res) => {
+  const pkg = await loadOwnPackage(idParam(req.params.id), req.user.id);
+  const p = parsePackage(req.body);
+  const result = await db.query(
+    `UPDATE sponsorship_packages SET name = $1, cash_amount = $2, inkind_description = $3, inkind_value = $4,
+            description = $5, deliverables = $6
+     WHERE id = $7 RETURNING ${PACKAGE_COLUMNS}`,
+    [p.name, p.cash_amount, p.inkind_description, p.inkind_value, p.description, JSON.stringify(p.deliverables), pkg.id]
+  );
+  return res.json(result.rows[0]);
+}));
+
+// DELETE /api/packages/:id — proposals keep their offer history (package_id becomes NULL)
+router.delete('/packages/:id', requireAuth, requireRole('customer'), route(async (req, res) => {
+  const pkg = await loadOwnPackage(idParam(req.params.id), req.user.id);
+  await db.query('DELETE FROM sponsorship_packages WHERE id = $1', [pkg.id]);
+  return res.json({ ok: true });
 }));
 
 module.exports = { router, EVENT_SELECT, loadOwnEvent };

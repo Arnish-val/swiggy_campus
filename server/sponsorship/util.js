@@ -6,6 +6,7 @@
  */
 
 const db = require('../db');
+const { DELIVERABLE_TYPES } = require('../config/sponsorship');
 
 /** Error with an HTTP status, thrown from handlers and helpers. */
 function httpError(status, message) {
@@ -61,4 +62,63 @@ function notify(q, userId, title, body, link) {
   );
 }
 
-module.exports = { httpError, route, str, int, idParam, ownRestaurantId, notify };
+/**
+ * Validates a deliverables array (packages and offers share this shape):
+ * [{ type, description, quantity, owner, due_date, evidence_required }]
+ */
+function parseDeliverables(list) {
+  if (list === undefined) return [];
+  if (!Array.isArray(list) || list.length > 20) throw httpError(400, 'Deliverables must be a list of up to 20 items');
+  return list.map((d, i) => {
+    const item = {
+      type: str(d && d.type, 40),
+      description: str(d && d.description, 500),
+      quantity: d && d.quantity !== '' && d.quantity != null ? int(d.quantity, 1) : null,
+      owner: d && d.owner === 'RESTAURANT' ? 'RESTAURANT' : 'ORGANISER',
+      due_date: d && /^\d{4}-\d{2}-\d{2}$/.test(d.due_date || '') ? d.due_date : null,
+      evidence_required: !(d && d.evidence_required === false),
+    };
+    if (!DELIVERABLE_TYPES[item.type]) throw httpError(400, `Deliverable ${i + 1}: choose a valid type`);
+    if (!item.description) throw httpError(400, `Deliverable ${i + 1}: description is required`);
+    if (d.quantity !== '' && d.quantity != null && item.quantity === null) {
+      throw httpError(400, `Deliverable ${i + 1}: quantity must be a whole number above 0`);
+    }
+    return item;
+  });
+}
+
+/** Validates offer / package money terms: { cashAmount, inkindDescription, inkindValue }. */
+function parseTerms(body) {
+  const cash = int(body.cashAmount, 0);
+  const inkindValue = body.inkindValue === '' || body.inkindValue == null ? 0 : int(body.inkindValue, 0);
+  if (cash === null) throw httpError(400, 'Cash amount must be whole rupees (0 or more)');
+  if (inkindValue === null) throw httpError(400, 'In-kind value must be whole rupees (0 or more)');
+  const inkindDescription = str(body.inkindDescription, 500);
+  if (cash === 0 && !inkindDescription) throw httpError(400, 'Offer some cash or describe an in-kind contribution');
+  return {
+    cash_amount: cash,
+    inkind_description: inkindDescription || null,
+    inkind_value: inkindValue,
+    deliverables: parseDeliverables(body.deliverables),
+  };
+}
+
+/** Runs fn(client) inside BEGIN/COMMIT; rolls back and rethrows on any error. */
+async function inTransaction(fn) {
+  const client = await db.pool.connect();
+  try {
+    await client.query('BEGIN');
+    const result = await fn(client);
+    await client.query('COMMIT');
+    return result;
+  } catch (err) {
+    await client.query('ROLLBACK');
+    throw err;
+  } finally {
+    client.release();
+  }
+}
+
+module.exports = {
+  httpError, route, str, int, idParam, ownRestaurantId, notify, parseDeliverables, parseTerms, inTransaction,
+};

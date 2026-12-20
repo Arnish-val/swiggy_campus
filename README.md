@@ -66,7 +66,7 @@ Password for all seeded accounts: **`password123`**
 | Large sponsor | `owner1@campus.com` | Biryani Junction, ₹20,000–80,000 budget |
 | Swiggy verifier | `verifier@campus.com` | Verification queue |
 
-Campus Connect routes: `/campus/student` · `/campus/student/events/new` · `/campus/sponsors` · `/campus/restaurant` · `/campus/restaurant/budget` · `/campus/events` · `/campus/events/:id` · `/campus/verify`
+Campus Connect routes: `/campus/student` · `/campus/student/events/new` · `/campus/sponsors` · `/campus/restaurant` · `/campus/restaurant/budget` · `/campus/events` · `/campus/events/:id` · `/campus/proposals` · `/campus/proposals/:id` · `/campus/verify`
 
 Plan: `docs/SPONSORSHIP_PLAN.md` · Defaults and open questions: `docs/ASSUMPTIONS.md`
 
