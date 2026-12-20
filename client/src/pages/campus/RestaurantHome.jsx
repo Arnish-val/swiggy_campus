@@ -2,7 +2,7 @@
  * RestaurantHome.jsx
  * Restaurant sponsor dashboard (/campus/restaurant): journey tracker, editable budget
  * card, proposals awaiting a response and the top recommended events.
- * (Live campaigns and analytics are added in Phase D.)
+ * Also shows agreements needing action and a headline analytics card.
  */
 
 import React from 'react';
@@ -10,7 +10,8 @@ import { Link } from 'react-router-dom';
 import useApi from '../../lib/useApi';
 import useConfig from '../../lib/useConfig';
 import { JOURNEYS } from '../../lib/status';
-import { formatMoney } from '../../lib/format';
+import { formatMoney, formatNumber } from '../../lib/format';
+import { DemoBanner } from '../../components/Analytics';
 import CampusNav from '../../components/CampusNav';
 import EventCard from '../../components/EventCard';
 import ProposalRow from '../../components/ProposalRow';
@@ -21,12 +22,20 @@ export default function RestaurantHome() {
   const recommended = useApi('/events?sort=match&limit=3');
   const config = useConfig();
   const proposals = useApi('/proposals');
+  const agreements = useApi('/agreements');
+  const analytics = useApi('/restaurant/analytics');
   const sponsor = me.data?.sponsorProfile;
   const list = proposals.data || [];
   const needsResponse = list.filter((p) => p.needs_action);
   const active = list.filter((p) => ['PROPOSAL_SENT', 'NEGOTIATION', 'ACCEPTED'].includes(p.status));
-  // Journey: 0 budget, 1 discover, 3 review proposals, 4 negotiate, 5 confirm agreement
+  const ag = agreements.data || [];
+  // Journey: 0 budget, 1 discover, 3 review proposals, 4 negotiate, 5 confirm, 6 campaign, 7 evidence, 8 analytics, 9 rate
   const step = !sponsor ? 0
+    : ag.some((a) => a.can.review) ? 9
+    : ag.some((a) => a.status === 'DELIVERABLES_UNDER_REVIEW') ? 7
+    : ag.some((a) => a.status === 'CAMPAIGN_LIVE') ? 8
+    : ag.some((a) => a.status === 'CONFIRMED') ? 6
+    : ag.some((a) => a.can.confirm) ? 5
     : list.some((p) => p.status === 'ACCEPTED') ? 5
     : list.some((p) => p.status === 'NEGOTIATION') ? 4
     : needsResponse.length ? 3 : 1;
@@ -68,6 +77,33 @@ export default function RestaurantHome() {
               Tell us how much you want to spend per event so we can recommend events that fit.
             </EmptyState>
           )}
+        </Card>
+      )}
+
+      {(analytics.data?.campaigns.length > 0 || ag.length > 0) && (
+        <Card>
+          <div className="section-head">
+            <h2 className="section-title">Campaigns and agreements</h2>
+            <Link className="btn btn-ghost btn-sm" to="/campus/results">Full analytics</Link>
+          </div>
+          {analytics.data && (
+            <>
+              <DemoBanner show={analytics.data.demo} />
+              <p>
+                <strong>{analytics.data.live_campaigns}</strong> live campaign{analytics.data.live_campaigns === 1 ? '' : 's'}
+                {analytics.data.kpis.ORDERS.available && <> · <strong>{formatNumber(analytics.data.kpis.ORDERS.value)}</strong> orders (estimated)</>}
+                {analytics.data.kpis.COUPON_REDEMPTIONS.available && <> · <strong>{formatNumber(analytics.data.kpis.COUPON_REDEMPTIONS.value)}</strong> coupon redemptions</>}
+              </p>
+            </>
+          )}
+          {ag.filter((a) => a.can.confirm || a.status === 'DELIVERABLES_UNDER_REVIEW' || a.can.review).map((a) => (
+            <p key={a.id}>
+              <Link to={`/campus/agreements/${a.id}`}><strong>{a.event_name}</strong></Link>{' '}
+              <span className="muted">
+                {a.can.confirm ? 'needs your confirmation' : a.can.review ? 'is complete: leave a review' : 'has evidence waiting for your review'}
+              </span>
+            </p>
+          ))}
         </Card>
       )}
 

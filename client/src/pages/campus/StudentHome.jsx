@@ -2,26 +2,32 @@
  * StudentHome.jsx
  * Student organiser dashboard (/campus/student): journey tracker, next-step card,
  * organiser profile, proposals needing a response and "My events" with status chips.
- * (Sponsorship totals from confirmed agreements are added in Phase D.)
  */
 
 import React from 'react';
 import { Link } from 'react-router-dom';
 import useApi from '../../lib/useApi';
 import { JOURNEYS } from '../../lib/status';
+import { formatMoney } from '../../lib/format';
 import CampusNav from '../../components/CampusNav';
 import EventCard from '../../components/EventCard';
 import ProposalRow from '../../components/ProposalRow';
 import { Card, EmptyState, ErrorState, Skeleton, StatusChip, Stepper } from '../../components/ui';
 
 /** The one most useful next action, plus the journey step (0-9) it maps to. */
-function nextStep(profile, events, proposals) {
+function nextStep(profile, events, proposals, agreements) {
   if (!profile) return { step: 0, title: 'Set up your organiser profile', text: 'Add your college and club so sponsors know who you are.', to: '/campus/student/profile', cta: 'Set up profile' };
   if (events.length === 0) return { step: 1, title: 'Create your first event', text: 'Describe your event, audience and how much funding you need.', to: '/campus/student/events/new', cta: 'Create event' };
 
   const turn = proposals.find((p) => p.needs_action);
   if (turn) return { step: 6, title: `${turn.restaurant_name} replied about ${turn.event_name}`, text: 'Review their counteroffer: accept, counter or reject.', to: `/campus/proposals/${turn.id}`, cta: 'Respond' };
-  const accepted = proposals.find((p) => p.status === 'ACCEPTED');
+  const toConfirm = agreements.find((a) => a.can.confirm);
+  if (toConfirm) return { step: 7, title: `Confirm the agreement for ${toConfirm.event_name}`, text: `${toConfirm.restaurant_name} accepted. Check the final terms and confirm.`, to: `/campus/agreements/${toConfirm.id}`, cta: 'Review and confirm' };
+  const toDeliver = agreements.find((a) => ['CONFIRMED', 'CAMPAIGN_LIVE', 'DELIVERABLES_UNDER_REVIEW'].includes(a.status) && a.deliverables_approved < a.deliverables_total);
+  if (toDeliver) return { step: 8, title: `Deliver for ${toDeliver.event_name}`, text: `${toDeliver.deliverables_approved} of ${toDeliver.deliverables_total} deliverables approved. Upload evidence for the rest.`, to: `/campus/agreements/${toDeliver.id}`, cta: 'Open deliverables' };
+  const toReview = agreements.find((a) => a.can.review);
+  if (toReview) return { step: 9, title: `Rate ${toReview.restaurant_name}`, text: 'The sponsorship is complete. Leave a review and see the results.', to: `/campus/agreements/${toReview.id}`, cta: 'Review sponsor' };
+  const accepted = proposals.find((p) => p.status === 'ACCEPTED' && !agreements.some((a) => a.proposal_id === p.id));
   if (accepted) return { step: 7, title: `${accepted.restaurant_name} accepted your proposal`, text: `Confirm the agreement for ${accepted.event_name} next.`, to: `/campus/proposals/${accepted.id}`, cta: 'View agreement' };
   const waiting = proposals.find((p) => ['PROPOSAL_SENT', 'NEGOTIATION'].includes(p.status));
   if (waiting) return { step: 6, title: `Waiting for ${waiting.restaurant_name}`, text: `They are reviewing your offer for ${waiting.event_name}.`, to: `/campus/proposals/${waiting.id}`, cta: 'View proposal' };
@@ -46,10 +52,12 @@ export default function StudentHome() {
   const me = useApi('/sponsorship/me');
   const events = useApi('/events/mine');
   const proposals = useApi('/proposals');
+  const agreements = useApi('/agreements');
+  const totals = useApi('/organiser/analytics');
   const profile = me.data?.organiserProfile;
-  const loading = me.loading || events.loading || proposals.loading;
-  const error = me.error || events.error || proposals.error;
-  const next = me.data && events.data && proposals.data ? nextStep(profile, events.data, proposals.data) : null;
+  const loading = me.loading || events.loading || proposals.loading || agreements.loading;
+  const error = me.error || events.error || proposals.error || agreements.error;
+  const next = me.data && events.data && proposals.data && agreements.data ? nextStep(profile, events.data, proposals.data, agreements.data) : null;
   const active = (proposals.data || []).filter((p) => ['PROPOSAL_SENT', 'NEGOTIATION', 'ACCEPTED'].includes(p.status));
 
   return (
@@ -65,7 +73,7 @@ export default function StudentHome() {
       </Card>
 
       {loading && <Card><Skeleton /></Card>}
-      {error && <Card><ErrorState message={error} onRetry={() => { me.reload(); events.reload(); proposals.reload(); }} /></Card>}
+      {error && <Card><ErrorState message={error} onRetry={() => { me.reload(); events.reload(); proposals.reload(); agreements.reload(); }} /></Card>}
 
       {next && (
         <>
@@ -97,7 +105,17 @@ export default function StudentHome() {
             </Card>
             <Card>
               <h2 className="section-title">Sponsorship totals</h2>
-              <p className="muted">Secured sponsorships will appear here once a proposal is accepted.</p>
+              {totals.data && totals.data.agreements > 0 ? (
+                <>
+                  <p className="big-number">{formatMoney(totals.data.secured_cash)}</p>
+                  <p className="muted">
+                    cash secured{totals.data.secured_inkind ? ` + ${formatMoney(totals.data.secured_inkind)} in kind` : ''} across {totals.data.agreements} sponsorship{totals.data.agreements === 1 ? '' : 's'}
+                  </p>
+                  <Link className="btn btn-ghost btn-sm" to="/campus/results">See results</Link>
+                </>
+              ) : (
+                <p className="muted">Secured sponsorships will appear here once an agreement is confirmed.</p>
+              )}
             </Card>
           </div>
 

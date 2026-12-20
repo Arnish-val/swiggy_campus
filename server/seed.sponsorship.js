@@ -53,6 +53,8 @@ const EVENTS = [
     description: 'Founders talk about building on campus.', audience: 'Entrepreneurship cell members' },
   { organiser: 'ananya@campus.com', name: 'Robotics Expo', category: 'Tech', city: 'Mumbai', venue: 'Convocation Hall', days: 60, footfall: 800, verified: 750, funding: 20000, status: 'VERIFIED',
     description: 'Student robotics projects and competitions.', audience: 'School and college students, families' },
+  { organiser: 'student@campus.com', name: 'Winter Quiz Night', category: 'Cultural', city: 'Pune', venue: 'Seminar Hall', days: -21, footfall: 180, verified: 170, funding: 2000, status: 'CLOSED',
+    description: 'Inter-department quiz that ran last month.', audience: 'COEP students' },
   { organiser: 'kabir@campus.com', name: 'Inter-NIT Football Cup', category: 'Sports', city: 'Surathkal', venue: 'NITK Stadium', days: 45, footfall: 1500, verified: null, funding: 25000, status: 'PENDING_VERIFICATION',
     description: 'Football tournament with 16 NIT teams.', audience: 'Students and players from 16 NITs' },
 ];
@@ -85,6 +87,9 @@ const PACKAGES = {
   'Startup Founders Workshop': [
     { name: 'Coffee Partner', cash: 1500, deliverables: [d('ANNOUNCEMENT', 'Mention at the start', 1), d('COUPONS', 'Coupons for attendees', 120)] },
     { name: 'Lead Partner', cash: 3000, deliverables: [d('LOGO', 'Logo on slides and certificates'), d('COUPONS', 'Coupons for attendees', 120)] },
+  ],
+  'Winter Quiz Night': [
+    { name: 'Chai Partner', cash: 2000, deliverables: [d('ANNOUNCEMENT', 'Shout-outs between rounds', 3), d('COUPONS', 'Coupons for participants', 150)] },
   ],
   'Robotics Expo': [
     { name: 'Supporter', cash: 5000, deliverables: [d('FLYERS', 'QR flyers at the entrance', 800)] },
@@ -153,7 +158,7 @@ async function seed() {
       );
       eventIds[e.name] = result.rows[0].id;
       if (e.status === 'DRAFT') continue;
-      const reviewed = e.status === 'VERIFIED';
+      const reviewed = e.status === 'VERIFIED' || e.status === 'CLOSED';
       const slug = e.name.toLowerCase().replace(/[^a-z0-9]+/g, '-');
       const evidence = [
         ['COLLEGE_PROOF', 'Club letter signed by faculty advisor'],
@@ -212,7 +217,18 @@ async function seed() {
           ['ORGANISER', 'PROPOSE', null, null, 'Momos at Rhythm Night?'],
           ['RESTAURANT', 'ACCEPT', null, null, 'Deal! Looking forward to it.'],
         ] },
+      { pkg: 'Robotics Expo/Presenting Partner', organiser: 'ananya@campus.com', owner: 'owner2@campus.com', status: 'ACCEPTED', live: true,
+        steps: [
+          ['ORGANISER', 'PROPOSE', null, null, 'Presenting partner for Robotics Expo?'],
+          ['RESTAURANT', 'ACCEPT', null, null, 'Yes, let us run a coupon campaign with it.'],
+        ] },
+      { pkg: 'Winter Quiz Night/Chai Partner', organiser: 'student@campus.com', owner: 'owner5@campus.com', status: 'ACCEPTED', completed: true,
+        steps: [
+          ['ORGANISER', 'PROPOSE', null, null, 'Chai for the quiz night?'],
+          ['RESTAURANT', 'ACCEPT', null, null, 'Happy to.'],
+        ] },
     ];
+    const agreementIds = {};
     for (const pr of PROPOSALS) {
       const pkg = packageIds[pr.pkg];
       const orgId = await ownerId(pr.organiser);
@@ -241,9 +257,9 @@ async function seed() {
         if (action === 'ACCEPT') {
           await client.query(
             `INSERT INTO agreements (proposal_id, final_offer_id, final_cash, final_inkind_description, final_inkind_value)
-             VALUES ($1, $2, $3, $4, $5)`,
+             VALUES ($1, $2, $3, $4, $5) RETURNING id`,
             [proposalId, acceptedOfferId, terms.cash, terms.inkind, terms.inkindValue]
-          );
+          ).then((r) => { agreementIds[pr.pkg] = { id: r.rows[0].id, terms, orgId, restOwnerId, pr }; });
         }
       }
       await client.query('UPDATE proposals SET current_offer_id = $1 WHERE id = $2', [offerId, proposalId]);
@@ -254,6 +270,76 @@ async function seed() {
         `/campus/proposals/${proposalId}`,
       ]);
     }
+
+    // Demo campaign state. Every metric is DEMO_SAMPLE data, labelled as such in the UI.
+    const deliverable = (agreementId, d0, status) => client.query(
+      `INSERT INTO deliverables (agreement_id, type, description, quantity, owner, evidence_required, status)
+       VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING id`,
+      [agreementId, d0.type, d0.description, d0.quantity, d0.owner, d0.evidence_required, status]
+    ).then((r) => r.rows[0].id);
+    const evidence = (deliverableId, uploader, link, status, note) => client.query(
+      `INSERT INTO deliverable_evidence (deliverable_id, uploader_id, link_url, note, review_status, reviewer_note)
+       VALUES ($1, $2, $3, $4, $5, $6)`,
+      [deliverableId, uploader, link, 'Demo evidence', status, note || null]
+    );
+    const metric = (campaignId, name, value, quality, daysAgoStart, daysAgoEnd) => client.query(
+      `INSERT INTO campaign_metrics (campaign_id, metric_name, value, source, quality, period_start, period_end)
+       VALUES ($1, $2, $3, 'DEMO_SAMPLE', $4, CURRENT_DATE - $5::int, CURRENT_DATE - $6::int)`,
+      [campaignId, name, value, quality, daysAgoStart, daysAgoEnd]
+    );
+    const campaign = (agreementId, type, title, code, status, start, end) => client.query(
+      `INSERT INTO campaigns (agreement_id, type, title, coupon_code, status, start_date, end_date)
+       VALUES ($1, $2, $3, $4, $5, CURRENT_DATE + $6::int, CURRENT_DATE + $7::int) RETURNING id`,
+      [agreementId, type, title, code, status, start, end]
+    ).then((r) => r.rows[0].id);
+    const confirm = (agreementId, status) => client.query(
+      `UPDATE agreements SET status = $2, organiser_confirmed_at = NOW() - INTERVAL '5 days',
+                             restaurant_confirmed_at = NOW() - INTERVAL '5 days' WHERE id = $1`,
+      [agreementId, status]
+    );
+
+    // Live: Robotics Expo x Dosa Corner. One approved, one needing changes, one pending.
+    const live = agreementIds['Robotics Expo/Presenting Partner'];
+    const [logo, social, stall] = [...live.terms.deliverables].sort((a, b) => ['LOGO', 'SOCIAL_MEDIA', 'STALL'].indexOf(a.type) - ['LOGO', 'SOCIAL_MEDIA', 'STALL'].indexOf(b.type));
+    await confirm(live.id, 'CAMPAIGN_LIVE');
+    const logoId = await deliverable(live.id, logo, 'APPROVED');
+    await evidence(logoId, live.orgId, 'https://example.org/demo-evidence/robotics/logo-arch', 'APPROVED', 'Looks great.');
+    const socialId = await deliverable(live.id, social, 'CHANGES_REQUESTED');
+    await evidence(socialId, live.orgId, 'https://example.org/demo-evidence/robotics/post-1', 'CHANGES_REQUESTED', 'Please tag our handle in the caption.');
+    await deliverable(live.id, stall, 'PENDING');
+    const liveCampaign = await campaign(live.id, 'COUPON', 'Robotics Expo 20% off', 'ROBO20', 'LIVE', -6, 7);
+    const orders = [14, 22, 19, 31, 27, 38];
+    const redemptions = [9, 15, 12, 20, 18, 26];
+    for (let i = 0; i < 6; i++) {
+      const ago = 6 - i;
+      await metric(liveCampaign, 'ORDERS', orders[i], 'ESTIMATED', ago, ago);
+      await metric(liveCampaign, 'COUPON_REDEMPTIONS', redemptions[i], 'ESTIMATED', ago, ago);
+      await metric(liveCampaign, 'SALES', orders[i] * 240, 'ESTIMATED', ago, ago);
+    }
+    await metric(liveCampaign, 'NEW_CUSTOMERS', 41, 'ESTIMATED', 6, 0);
+    await metric(liveCampaign, 'REACH', 1900, 'ESTIMATED', 6, 0);
+    await metric(liveCampaign, 'IMPRESSIONS', 5200, 'ESTIMATED', 6, 0);
+
+    // Completed: Winter Quiz Night x Chai & Chill, reviewed by the sponsor.
+    const done = agreementIds['Winter Quiz Night/Chai Partner'];
+    await confirm(done.id, 'COMPLETED');
+    for (const x of done.terms.deliverables) {
+      const id = await deliverable(done.id, x, 'APPROVED');
+      await evidence(id, x.owner === 'RESTAURANT' ? done.restOwnerId : done.orgId, `https://example.org/demo-evidence/quiz/${x.type.toLowerCase()}`, 'APPROVED', 'Approved.');
+    }
+    const endedCampaign = await campaign(done.id, 'COUPON', 'Quiz night 15% off', 'QUIZ15', 'ENDED', -28, -14);
+    for (let i = 0; i < 5; i++) {
+      const ago = 26 - i * 3;
+      await metric(endedCampaign, 'ORDERS', [8, 11, 9, 13, 7][i], 'ESTIMATED', ago, ago);
+      await metric(endedCampaign, 'SALES', [8, 11, 9, 13, 7][i] * 210, 'ESTIMATED', ago, ago);
+    }
+    await metric(endedCampaign, 'COUPON_REDEMPTIONS', 38, 'ESTIMATED', 28, 14);
+    await metric(endedCampaign, 'NEW_CUSTOMERS', 22, 'ESTIMATED', 28, 14);
+    await metric(endedCampaign, 'REPEAT_PURCHASES', 9, 'ESTIMATED', 28, 0);
+    await client.query(
+      `INSERT INTO reviews (agreement_id, reviewer_id, reviewee_id, rating, comment) VALUES ($1, $2, $3, 5, $4)`,
+      [done.id, done.restOwnerId, done.orgId, 'Well organised and delivered everything promised.']
+    );
 
     await client.query('COMMIT');
 

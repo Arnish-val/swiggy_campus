@@ -25,7 +25,9 @@ const EVENT_SELECT = `
          c.name AS college_name, c.verification_status AS college_status,
          op.club_name, u.name AS organiser_name,
          (SELECT MIN(p.cash_amount) FROM sponsorship_packages p WHERE p.event_id = e.id) AS min_package_cash,
-         (SELECT COUNT(*)::int FROM event_evidence ev WHERE ev.event_id = e.id) AS evidence_count
+         (SELECT COUNT(*)::int FROM event_evidence ev WHERE ev.event_id = e.id) AS evidence_count,
+         (SELECT ROUND(AVG(rv.rating), 1) FROM reviews rv WHERE rv.reviewee_id = e.organiser_id) AS organiser_rating_avg,
+         (SELECT COUNT(*)::int FROM reviews rv WHERE rv.reviewee_id = e.organiser_id) AS organiser_rating_count
   FROM events e
   JOIN colleges c ON c.id = e.college_id
   JOIN users u ON u.id = e.organiser_id
@@ -67,7 +69,7 @@ async function loadVisibleEvent(id, user) {
   const event = (await db.query(`${EVENT_SELECT} WHERE e.id = $1`, [id])).rows[0];
   if (!event) throw httpError(404, 'Event not found');
   const isOwner = event.organiser_id === user.id;
-  if (!isOwner && user.role !== 'verifier' && event.status !== 'VERIFIED') {
+  if (!isOwner && user.role !== 'verifier' && !['VERIFIED', 'CLOSED'].includes(event.status)) {
     throw httpError(404, 'Event not found');
   }
   return { event, isOwner };

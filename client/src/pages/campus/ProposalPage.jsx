@@ -163,6 +163,7 @@ function ActionBar({ p, onOpen }) {
     return (
       <div className="action-bar">
         <p><StatusChip status={p.stage} /> Both parties confirm the agreement next.</p>
+        {p.agreement_id && <Link className="btn btn-primary btn-sm" to={`/campus/agreements/${p.agreement_id}`}>Open agreement</Link>}
       </div>
     );
   }

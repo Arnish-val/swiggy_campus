@@ -25,16 +25,16 @@ module.exports = {
   },
 
   // Helper text shown in the package builder and analytics measurement table.
-  // `measured` says whether the outcome is transaction-backed or needs estimates/evidence.
+  // `backing`: TRANSACTION = measured from orders, ESTIMATE = estimated reach + evidence, EVIDENCE = evidence only.
   DELIVERABLE_TYPES: {
-    STALL: { label: 'Food stall', value: 'Direct sales and sampling at the event', measured: 'Sales and transactions (transaction-backed)' },
-    LOGO: { label: 'Logo placement', value: 'Brand visibility on posters and banners', measured: 'Estimated impressions + photo evidence' },
-    SOCIAL_MEDIA: { label: 'Social media posts', value: 'Online reach among students', measured: 'Reach and engagement (screenshots as evidence)' },
-    ANNOUNCEMENT: { label: 'Stage announcements', value: 'Live mentions to the audience', measured: 'Estimated reach + evidence' },
-    FUTURE_VISITS: { label: 'Future visits', value: 'Students visit or order after the event', measured: 'Repeat orders (transaction-backed)' },
-    COUPONS: { label: 'Coupons', value: 'Trackable discounts that bring new customers', measured: 'Coupon redemptions (transaction-backed)' },
-    FLYERS: { label: 'Flyers / QR codes', value: 'Printed promotion with a trackable QR', measured: 'QR scans + estimated distribution' },
-    OTHER: { label: 'Other', value: 'Custom deliverable', measured: 'Agreed evidence' },
+    STALL: { label: 'Food stall', backing: 'TRANSACTION', value: 'Direct sales and sampling at the event', measured: 'Sales and transactions (transaction-backed)' },
+    LOGO: { label: 'Logo placement', backing: 'ESTIMATE', value: 'Brand visibility on posters and banners', measured: 'Estimated impressions + photo evidence' },
+    SOCIAL_MEDIA: { label: 'Social media posts', backing: 'ESTIMATE', value: 'Online reach among students', measured: 'Reach and engagement (screenshots as evidence)' },
+    ANNOUNCEMENT: { label: 'Stage announcements', backing: 'ESTIMATE', value: 'Live mentions to the audience', measured: 'Estimated reach + evidence' },
+    FUTURE_VISITS: { label: 'Future visits', backing: 'TRANSACTION', value: 'Students visit or order after the event', measured: 'Repeat orders (transaction-backed)' },
+    COUPONS: { label: 'Coupons', backing: 'TRANSACTION', value: 'Trackable discounts that bring new customers', measured: 'Coupon redemptions (transaction-backed)' },
+    FLYERS: { label: 'Flyers / QR codes', backing: 'ESTIMATE', value: 'Printed promotion with a trackable QR', measured: 'QR scans + estimated distribution' },
+    OTHER: { label: 'Other', backing: 'EVIDENCE', value: 'Custom deliverable', measured: 'Agreed evidence' },
   },
 
   CAMPAIGN_TYPES: {

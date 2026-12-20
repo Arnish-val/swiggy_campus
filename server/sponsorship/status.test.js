@@ -11,6 +11,7 @@ test('legal transitions return the new status', () => {
   assert.equal(transition('event', 'DRAFT', 'PENDING_VERIFICATION'), 'PENDING_VERIFICATION');
   assert.equal(transition('proposal', 'NEGOTIATION', 'NEGOTIATION'), 'NEGOTIATION');
   assert.equal(transition('agreement', 'COMPLETED', 'REVIEWED'), 'REVIEWED');
+  assert.equal(transition('agreement', 'CAMPAIGN_LIVE', 'CONFIRMED'), 'CONFIRMED'); // campaign ended, work remains
 });
 
 test('illegal transitions throw a 400', () => {

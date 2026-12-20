@@ -59,6 +59,15 @@ Where the brief or the spec is silent, the default chosen is recorded here. Ever
 | Notification polling | Every 30 s while logged in. | `NotificationBell.jsx` |
 | Student-added colleges | Visible only to the student who added them until a verifier approves them. | `profiles.js` |
 | Who reviews evidence | The counterparty of the deliverable's owner. The verifier reviews event-verification evidence only. | Phase D |
+| Confirming an agreement | Each side confirms once. It is blocked while the final offer has no deliverables. When both have confirmed, the final offer's deliverables are copied into tracked deliverables. | `agreements.js` |
+| Agreement status | Derived, never set by hand: evidence waiting means `DELIVERABLES_UNDER_REVIEW`; else a live campaign means `CAMPAIGN_LIVE`; else all evidence-required deliverables approved means `COMPLETED`; else `CONFIRMED`. Reviews open at `COMPLETED`; the second review makes it `REVIEWED`. | `agreements.js` |
+| Evidence | Links only (http/https), a note optional. Re-upload allowed after changes were requested. Rejecting needs a note. | `agreements.js` |
+| Campaigns | Created, launched and ended by the restaurant only. A COUPON campaign needs a 3-30 character alphanumeric code. | `agreements.js` |
+| Analytics source | `campaign_metrics` only. A metric with no rows is "Not available yet" with a reason, never 0. Quality is VERIFIED only if every row is VERIFIED. | `analytics.js` |
+| Realised ROI | Only when attributed sales and cost both exist: (sales × 35 % assumed margin − cost) / cost. Always labelled Estimated because the margin is assumed. Otherwise the estimator's expected scenario, labelled as an estimate. | `analytics.js` |
+| Demo analytics | Every seeded metric has source `DEMO_SAMPLE`, ESTIMATED quality, and the UI shows "Sample data for demonstration". The live demo campaign is 6 days in and shows a negative ROI; that is what the sample numbers give. | `seed.sponsorship.js` |
+| Deliverable measurement | Each deliverable type says how it is measured and whether that is transaction-backed, estimated or evidence-only (`backing` in config). Wording is my guess. | config |
+| Payments | The agreement says money is settled directly between the two parties. Swiggy does not process it. | `AgreementPage.jsx` |
 
 ## Open questions (spec §17, not seen)
 

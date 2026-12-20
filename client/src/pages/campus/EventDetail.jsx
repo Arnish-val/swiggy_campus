@@ -217,7 +217,11 @@ function Credibility({ event }) {
           <dt>Organiser</dt>
           <dd>{event.club_name || event.organiser_name}</dd>
           <dt>Ratings</dt>
-          <dd className="muted">No completed sponsorships yet</dd>
+          <dd className={event.organiser_rating_count ? '' : 'muted'}>
+            {event.organiser_rating_count
+              ? `★ ${event.organiser_rating_avg} from ${event.organiser_rating_count} review${event.organiser_rating_count === 1 ? '' : 's'}`
+              : 'No completed sponsorships yet'}
+          </dd>
         </dl>
       </Card>
       <EvidenceCard event={event} title="Approved evidence" />

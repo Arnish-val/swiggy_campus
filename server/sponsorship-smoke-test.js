@@ -191,6 +191,81 @@ async function runTests() {
     assert.equal(again.status, 201, 'Can re-propose after a closed thread');
     tempProposalIds.push(again.body.id);
 
+
+    // 11b. Agreement: both parties confirm, deliverables are materialised
+    const agId = (await db.query('SELECT id FROM agreements WHERE proposal_id = $1', [pid])).rows[0].id;
+    assert.equal((await api('GET', `/agreements/${agId}`, bigSponsor)).status, 404, 'Other restaurants cannot read the agreement');
+    assert.equal((await api('GET', `/agreements/${agId}`, student)).status, 404, 'Other organisers cannot read the agreement');
+    assert.equal((await api('POST', `/agreements/${agId}/confirm`, student)).status, 404);
+    assert.equal((await api('POST', `/agreements/${agId}/campaigns`, smallCafe, { type: 'COUPON', title: 'Early', couponCode: 'EARLY10' })).status, 400, 'No campaign before confirmation');
+    assert.equal((await api('POST', `/agreements/${agId}/confirm`, org)).status, 200);
+    assert.equal((await api('POST', `/agreements/${agId}/confirm`, org)).status, 400, 'Cannot confirm twice');
+    assert.equal((await api('GET', `/agreements/${agId}`, org)).body.status, 'AWAITING_CONFIRMATION');
+    assert.equal((await api('POST', `/agreements/${agId}/confirm`, smallCafe)).status, 200);
+    const ag = (await api('GET', `/agreements/${agId}`, smallCafe)).body;
+    assert.equal(ag.status, 'CONFIRMED');
+    assert.equal(ag.deliverables.length, 1);
+    const delId = ag.deliverables[0].id;
+
+    // 11c. Evidence: only the owner uploads, only the other party reviews, rejection needs a note
+    assert.equal((await api('POST', `/deliverables/${delId}/evidence`, smallCafe, { linkUrl: 'https://example.org/a' })).status, 403, 'Reviewer cannot upload');
+    assert.equal((await api('POST', `/deliverables/${delId}/evidence`, org, { linkUrl: 'javascript:alert(1)' })).status, 400, 'Evidence must be an http(s) link');
+    const ev1 = await api('POST', `/deliverables/${delId}/evidence`, org, { linkUrl: 'https://example.org/coupons-1', note: 'First batch' });
+    assert.equal(ev1.status, 201);
+    assert.equal((await api('POST', `/evidence/${ev1.body.id}/review`, org, { approve: true })).status, 403, 'Cannot review own evidence');
+    assert.equal((await api('POST', `/evidence/${ev1.body.id}/review`, smallCafe, { approve: false })).status, 400, 'Rejection needs a note');
+    assert.equal((await api('POST', `/evidence/${ev1.body.id}/review`, smallCafe, { approve: false, note: 'Photo is blurry' })).status, 200);
+    assert.equal((await api('GET', `/agreements/${agId}`, org)).body.deliverables[0].status, 'CHANGES_REQUESTED');
+    const ev2 = await api('POST', `/deliverables/${delId}/evidence`, org, { linkUrl: 'https://example.org/coupons-2' });
+    assert.equal(ev2.status, 201, 'Can re-upload after changes requested');
+    assert.equal((await api('GET', `/agreements/${agId}`, org)).body.status, 'DELIVERABLES_UNDER_REVIEW');
+    assert.equal((await api('POST', `/evidence/${ev2.body.id}/review`, smallCafe, { approve: true })).status, 200);
+    assert.equal((await api('GET', `/agreements/${agId}`, org)).body.status, 'COMPLETED', 'All deliverables approved, no campaign running');
+
+    // 11d. Campaigns + analytics (honest empty state) on a fresh agreement
+    assert.equal((await api('POST', `/agreements/${agId}/review`, org, { rating: 6 })).status, 400, 'Rating is 1-5');
+    assert.equal((await api('POST', `/agreements/${agId}/review`, org, { rating: 5, comment: 'Great partner' })).status, 201);
+    assert.equal((await api('POST', `/agreements/${agId}/review`, org, { rating: 4 })).status, 409, 'One review each');
+    assert.equal((await api('POST', `/agreements/${agId}/review`, smallCafe, { rating: 4 })).status, 201);
+    assert.equal((await api('GET', `/agreements/${agId}`, org)).body.status, 'REVIEWED');
+    const rated = await api('GET', `/users/${tempUserId}/reviews`, smallCafe);
+    assert.equal(rated.body.count, 1);
+    assert.equal(rated.body.average, 4);
+
+    // 11e. Seeded live campaign: analytics labels, unavailable metrics, access
+    const dosa = await login('owner2@campus.com');
+    const liveAg = (await api('GET', '/agreements', dosa)).body.find((a) => a.status === 'CAMPAIGN_LIVE');
+    assert.ok(liveAg, 'Seeded live agreement visible to its restaurant');
+    const liveDetail = (await api('GET', `/agreements/${liveAg.id}`, dosa)).body;
+    const camp = liveDetail.campaigns[0];
+    assert.equal((await api('GET', `/campaigns/${camp.id}/analytics`, smallCafe)).status, 404, 'Other restaurants cannot read analytics');
+    assert.equal((await api('POST', `/campaigns/${camp.id}/end`, student)).status, 403, 'Organisers cannot end campaigns');
+    const an = (await api('GET', `/campaigns/${camp.id}/analytics`, dosa)).body;
+    assert.equal(an.demo, true, 'Seeded numbers are flagged as demo data');
+    assert.equal(an.kpis.ORDERS.available, true);
+    assert.equal(an.kpis.ORDERS.quality, 'ESTIMATED');
+    assert.equal(an.kpis.REPEAT_PURCHASES.available, false);
+    assert.ok(an.kpis.REPEAT_PURCHASES.reason);
+    assert.equal(an.roi.kind, 'REALISED');
+    assert.equal(an.roi.quality, 'ESTIMATED');
+    assert.equal(an.series.ORDERS.length, 6);
+    const rollup = (await api('GET', '/restaurant/analytics', dosa)).body;
+    assert.equal(rollup.live_campaigns, 1);
+    assert.equal((await api('GET', '/restaurant/analytics', org)).status, 403);
+    assert.equal((await api('GET', '/organiser/analytics', smallCafe)).status, 403);
+    assert.ok((await api('GET', '/organiser/analytics', await login('ananya@campus.com'))).body.secured_cash >= 20000);
+    // a campaign with no metrics reports unavailable, not zero
+    const empty = await api('POST', `/agreements/${liveAg.id}/campaigns`, dosa, { type: 'COUPON', title: 'Second wave', couponCode: 'WAVE2' });
+    assert.equal(empty.status, 201);
+    const emptyAn = (await api('GET', `/campaigns/${empty.body.id}/analytics`, dosa)).body;
+    assert.equal(emptyAn.kpis.SALES.available, false);
+    assert.equal(emptyAn.roi.kind, 'ESTIMATE');
+    assert.equal((await api('POST', `/agreements/${liveAg.id}/campaigns`, dosa, { type: 'COUPON', title: 'No code' })).status, 400);
+    assert.equal((await api('POST', `/campaigns/${empty.body.id}/launch`, dosa)).status, 200);
+    assert.equal((await api('POST', `/campaigns/${empty.body.id}/launch`, dosa)).status, 400, 'Cannot launch twice');
+    assert.equal((await api('POST', `/campaigns/${empty.body.id}/end`, dosa)).status, 200);
+    await db.query('DELETE FROM campaigns WHERE id = $1', [empty.body.id]);
+
     // 12. Notifications + ROI
     const bell = await api('GET', '/notifications', org);
     assert.ok(bell.body.unread > 0 && bell.body.items.some((n) => n.title.includes('accepted')));
@@ -206,6 +281,8 @@ async function runTests() {
       await db.query('DELETE FROM agreements WHERE proposal_id = ANY($1)', [tempProposalIds]);
       await db.query('DELETE FROM proposals WHERE id = ANY($1)', [tempProposalIds]);
       await db.query('DELETE FROM notifications WHERE link = ANY($1)', [tempProposalIds.map((id) => `/campus/proposals/${id}`)]);
+      await db.query(`DELETE FROM notifications WHERE link LIKE '/campus/agreements/%' AND created_at > NOW() - INTERVAL '10 minutes'
+                      AND user_id IN (SELECT id FROM users WHERE email IN ('owner5@campus.com') OR id = $1)`, [tempUserId]);
     }
     if (tempUserId) {
       await db.query('DELETE FROM events WHERE organiser_id = $1', [tempUserId]);
