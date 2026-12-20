@@ -21,6 +21,15 @@ import { ToastProvider } from './components/ui';
 import StudentHome from './pages/campus/StudentHome';
 import RestaurantHome from './pages/campus/RestaurantHome';
 import VerifyQueue from './pages/campus/VerifyQueue';
+import OrganiserSetup from './pages/campus/OrganiserSetup';
+import EventWizard from './pages/campus/EventWizard';
+import EventDetail from './pages/campus/EventDetail';
+import SponsorDiscovery from './pages/campus/SponsorDiscovery';
+import BudgetSetup from './pages/campus/BudgetSetup';
+import EventMarketplace from './pages/campus/EventMarketplace';
+
+// Wraps a page in the role guard
+const only = (roles, page) => <RequireRole roles={roles}>{page}</RequireRole>;
 
 export default function App() {
   return (
@@ -39,18 +48,16 @@ export default function App() {
               <Route path="/login" element={<Login />} />
               <Route path="/dashboard" element={<Dashboard />} />
               {/* Campus Connect sponsorship marketplace */}
-              <Route
-                path="/campus/student"
-                element={<RequireRole roles={['customer']}><StudentHome /></RequireRole>}
-              />
-              <Route
-                path="/campus/restaurant"
-                element={<RequireRole roles={['restaurant']}><RestaurantHome /></RequireRole>}
-              />
-              <Route
-                path="/campus/verify"
-                element={<RequireRole roles={['verifier']}><VerifyQueue /></RequireRole>}
-              />
+              <Route path="/campus/student" element={only(['customer'], <StudentHome />)} />
+              <Route path="/campus/student/profile" element={only(['customer'], <OrganiserSetup />)} />
+              <Route path="/campus/student/events/new" element={only(['customer'], <EventWizard />)} />
+              <Route path="/campus/student/events/:id/edit" element={only(['customer'], <EventWizard />)} />
+              <Route path="/campus/sponsors" element={only(['customer'], <SponsorDiscovery />)} />
+              <Route path="/campus/restaurant" element={only(['restaurant'], <RestaurantHome />)} />
+              <Route path="/campus/restaurant/budget" element={only(['restaurant'], <BudgetSetup />)} />
+              <Route path="/campus/events" element={only(['restaurant'], <EventMarketplace />)} />
+              <Route path="/campus/events/:id" element={only(['customer', 'restaurant', 'verifier'], <EventDetail />)} />
+              <Route path="/campus/verify" element={only(['verifier'], <VerifyQueue />)} />
               <Route path="*" element={<Navigate to="/" replace />} />
             </Routes>
           </main>

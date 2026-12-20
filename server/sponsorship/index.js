@@ -7,5 +7,7 @@ const express = require('express');
 
 const router = express.Router();
 router.use(require('./profiles'));
+router.use(require('./events').router);
+router.use(require('./verification'));
 
 module.exports = router;

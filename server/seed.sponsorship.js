@@ -2,8 +2,9 @@
  * seed.sponsorship.js
  * Idempotent demo data for the Campus Connect sponsorship module. Run AFTER seed.js
  * (it reuses the seeded student and restaurant owners). Safe to run repeatedly.
- * Phase A: verifier, colleges, organiser profiles, sponsor budgets.
- * Events, proposals, agreements and DEMO_SAMPLE metrics are added in later phases.
+ * Seeds: verifier, colleges, organiser profiles, sponsor budgets, events across statuses
+ * with evidence. Packages, proposals, agreements and DEMO_SAMPLE metrics come in later phases.
+ * Evidence links point at example.org placeholders: they are demo data, not real documents.
  */
 
 require('dotenv').config();
@@ -32,6 +33,26 @@ const SPONSORS = [
   { owner: 'owner3@campus.com', min: 3000, max: 15000, categories: ['Cultural', 'Fest'], cities: ['Mumbai', 'Pune'], objectives: ['ACQUISITION'], about: 'Momos for every late-night rehearsal.' },
   { owner: 'owner4@campus.com', min: 8000, max: 30000, categories: ['Sports', 'Fest'], cities: ['Surathkal', 'Pune'], objectives: ['SALES', 'AWARENESS'], about: 'Pizza for the whole squad.' },
   { owner: 'owner5@campus.com', min: 1000, max: 5000, categories: ['Workshop', 'Tech', 'Cultural'], cities: ['Pune'], objectives: ['ACQUISITION', 'REPEAT'], about: 'Small cafe, big on students. Coupons and chai.' },
+];
+
+// Event dates are offsets from today so the demo never shows past events.
+const EVENTS = [
+  { organiser: 'student@campus.com', name: 'Mind Spark 2027', category: 'Fest', city: 'Pune', venue: 'COEP Main Ground', days: 54, footfall: 2000, verified: 1650, funding: 50000, status: 'VERIFIED',
+    description: 'Three-day cultural fest with dance, music and food courts.', audience: 'Mostly UG students, 18-22, from 30+ Pune colleges' },
+  { organiser: 'student@campus.com', name: 'Open Mic Evening', category: 'Cultural', city: 'Pune', venue: 'Central Lawn', days: 20, footfall: 150, verified: null, funding: 4500, status: 'VERIFIED',
+    description: 'Poetry, stand-up and acoustic sets on a Friday evening.', audience: 'COEP students, mostly first and second year' },
+  { organiser: 'student@campus.com', name: 'Rhythm Night', category: 'Cultural', city: 'Pune', venue: 'Auditorium', days: 75, footfall: 600, verified: null, funding: 8000, status: 'VERIFIED',
+    description: 'Inter-college band competition.', audience: 'UG and PG students' },
+  { organiser: 'student@campus.com', name: 'Pune Design Meetup', category: 'Workshop', city: 'Pune', venue: 'Design Lab', days: 40, footfall: 80, verified: null, funding: 4000, status: 'DRAFT',
+    description: 'Hands-on UI/UX session.', audience: 'Design and CS students' },
+  { organiser: 'ananya@campus.com', name: 'CodeSprint Hackathon', category: 'Tech', city: 'Mumbai', venue: 'IITB KReSIT', days: 41, footfall: 300, verified: 280, funding: 15000, status: 'VERIFIED',
+    description: '24-hour hackathon with mentors from startups.', audience: 'Engineering students, 19-23' },
+  { organiser: 'ananya@campus.com', name: 'Startup Founders Workshop', category: 'Workshop', city: 'Mumbai', venue: 'SJMSOM Hall', days: 30, footfall: 120, verified: null, funding: 3000, status: 'VERIFIED',
+    description: 'Founders talk about building on campus.', audience: 'Entrepreneurship cell members' },
+  { organiser: 'ananya@campus.com', name: 'Robotics Expo', category: 'Tech', city: 'Mumbai', venue: 'Convocation Hall', days: 60, footfall: 800, verified: 750, funding: 20000, status: 'VERIFIED',
+    description: 'Student robotics projects and competitions.', audience: 'School and college students, families' },
+  { organiser: 'kabir@campus.com', name: 'Inter-NIT Football Cup', category: 'Sports', city: 'Surathkal', venue: 'NITK Stadium', days: 45, footfall: 1500, verified: null, funding: 25000, status: 'PENDING_VERIFICATION',
+    description: 'Football tournament with 16 NIT teams.', audience: 'Students and players from 16 NITs' },
 ];
 
 const SPONSORSHIP_TABLES =
@@ -77,6 +98,38 @@ async function seed() {
         'INSERT INTO organiser_profiles (user_id, college_id, club_name, bio) VALUES ($1, $2, $3, $4)',
         [userId, collegeIds[o.college], o.club, o.bio]
       );
+    }
+
+    const userIds = {};
+    for (const o of ORGANISERS) {
+      userIds[o.email] = (await client.query('SELECT id FROM users WHERE email = $1', [o.email])).rows[0].id;
+    }
+    for (const e of EVENTS) {
+      const organiser = ORGANISERS.find((o) => o.email === e.organiser);
+      const result = await client.query(
+        `INSERT INTO events (organiser_id, college_id, name, description, category, venue, city, event_date,
+                             expected_footfall, verified_registrations, funding_needed, audience_notes, status)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, CURRENT_DATE + $8::int, $9, $10, $11, $12, $13) RETURNING id`,
+        [userIds[e.organiser], collegeIds[organiser.college], e.name, e.description, e.category, e.venue, e.city,
+          e.days, e.footfall, e.verified, e.funding, e.audience, e.status]
+      );
+      if (e.status === 'DRAFT') continue;
+      const reviewed = e.status === 'VERIFIED';
+      const slug = e.name.toLowerCase().replace(/[^a-z0-9]+/g, '-');
+      const evidence = [
+        ['COLLEGE_PROOF', 'Club letter signed by faculty advisor'],
+        ['PAST_FOOTFALL', 'Last year attendance report'],
+        ['PHOTO', 'Photos from the previous edition'],
+      ];
+      if (e.verified) evidence.push(['REGISTRATIONS', 'Registration export']);
+      for (const [type, title] of evidence) {
+        await client.query(
+          `INSERT INTO event_evidence (event_id, type, title, url, review_status, reviewed_by)
+           VALUES ($1, $2, $3, $4, $5, $6)`,
+          [result.rows[0].id, type, title, `https://example.org/demo-evidence/${slug}/${type.toLowerCase()}`,
+            reviewed ? 'APPROVED' : 'PENDING', reviewed ? verifierId : null]
+        );
+      }
     }
 
     for (const s of SPONSORS) {

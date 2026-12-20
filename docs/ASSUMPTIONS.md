@@ -42,7 +42,15 @@ Where the brief or the spec is silent, the default chosen is recorded here. Ever
 | Budget slider range | ₹1,000 – ₹1,00,000 | config |
 | Matching weights | budget 35, category 20, city 20, audience 15, credibility 10. Budget partial credit up to 20 % over max. "Large audience" means 1,000 or more. | config |
 | ROI model | reach = footfall × 0.6; conversions = reach × (2 % / 5 % / 10 %); revenue = conversions × ₹180 AOV; ROI = (revenue × 35 % margin − cost) / cost. All values are editable in the UI and labelled ESTIMATED. | config `ROI_DEFAULTS` |
-| Budget fit | A package fits if its cash amount is within `budget_min..budget_max`. In-kind value is shown but not counted. | Phase B |
+| Budget fit | An event's "ask" is its cheapest package's cash, or its total funding needed when it has no packages yet. It fits if the ask is within `budget_min..budget_max`. In-kind value is shown but not counted. | `server/sponsorship/matching.js` |
+| Submitting an event | At least one evidence item is required before an event can be submitted for verification. | `events.js` |
+| Verifying an event | The event's college must be verified first. The verifier can approve both from the same queue. | `verification.js` |
+| Rejections | A reason is required to reject a college, an event or a piece of evidence. | `verification.js` |
+| Evidence shown to sponsors | Restaurants see only evidence the verifier approved. Organisers and verifiers see everything, with its review status. | `events.js` |
+| Marketplace scope | Only `VERIFIED` events with a date today or later. | `events.js` |
+| Restaurant without a budget | The marketplace still lists events, but without match scores or the budget filter, and shows a "Set your budget" banner. | `events.js` |
+| Recommended events / sponsors | Served by the list endpoints, sorted by match with a `limit` (`GET /events?sort=match&limit=3`, `GET /sponsors?eventId=…&limit=3`), not by separate `/recommended-*` endpoints. | client |
+| Student-added colleges | Visible only to the student who added them until a verifier approves them. | `profiles.js` |
 | Who reviews evidence | The counterparty of the deliverable's owner. The verifier reviews event-verification evidence only. | Phase D |
 
 ## Open questions (spec §17, not seen)

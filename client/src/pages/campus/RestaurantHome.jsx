@@ -1,22 +1,29 @@
 /**
  * RestaurantHome.jsx
- * Restaurant sponsor portal dashboard (/campus/restaurant): journey tracker and
- * budget card. Proposals, campaigns, analytics and recommendations arrive in Phases B-D.
+ * Restaurant sponsor dashboard (/campus/restaurant): journey tracker, editable budget
+ * card and the top recommended events for the saved budget.
+ * (Proposals, live campaigns and analytics are added in Phases C-D.)
  */
 
 import React from 'react';
+import { Link } from 'react-router-dom';
 import useApi from '../../lib/useApi';
+import useConfig from '../../lib/useConfig';
 import { JOURNEYS } from '../../lib/status';
 import { formatMoney } from '../../lib/format';
+import CampusNav from '../../components/CampusNav';
+import EventCard from '../../components/EventCard';
 import { Card, EmptyState, ErrorState, Skeleton, Stepper } from '../../components/ui';
 
 export default function RestaurantHome() {
   const me = useApi('/sponsorship/me');
-  const config = useApi('/sponsorship/config');
+  const recommended = useApi('/events?sort=match&limit=3');
+  const config = useConfig();
   const sponsor = me.data?.sponsorProfile;
 
   return (
     <div className="container campus-page">
+      <CampusNav />
       <header className="campus-head">
         <p className="eyebrow">Campus Connect · Restaurant Portal</p>
         <h1>{me.data?.restaurant?.name || 'Your restaurant'}: campus sponsorships</h1>
@@ -30,38 +37,49 @@ export default function RestaurantHome() {
       {me.error && <Card><ErrorState message={me.error} onRetry={me.reload} /></Card>}
 
       {me.data && (
-        <div className="campus-grid">
-          <Card>
+        <Card>
+          <div className="section-head">
             <h2 className="section-title">Marketing budget</h2>
-            {sponsor ? (
-              <>
-                <p className="big-number">
-                  {formatMoney(sponsor.budget_min)} – {formatMoney(sponsor.budget_max)}
-                </p>
-                <p className="muted">per event</p>
-                <div className="chip-row">
-                  {sponsor.objectives.map((o) => (
-                    <span key={o} className="chip chip-neutral">
-                      {config.data?.OBJECTIVES?.[o] || o}
-                    </span>
-                  ))}
-                </div>
-              </>
-            ) : (
-              <EmptyState icon="💰" title="Set your sponsorship budget">
-                Tell us how much you want to spend per event. Budget setup is coming next.
-              </EmptyState>
-            )}
-          </Card>
-
-          <Card>
-            <h2 className="section-title">Recommended events</h2>
-            <EmptyState icon="🎟️" title="No events to show yet">
-              Verified college events that fit your budget will appear here.
+            <Link className="btn btn-ghost btn-sm" to="/campus/restaurant/budget">{sponsor ? 'Edit' : 'Set up'}</Link>
+          </div>
+          {sponsor ? (
+            <>
+              <p className="big-number">{formatMoney(sponsor.budget_min)} – {formatMoney(sponsor.budget_max)}</p>
+              <p className="muted">per event{sponsor.preferred_cities.length ? ` · ${sponsor.preferred_cities.join(', ')}` : ''}</p>
+              <div className="chip-row">
+                {sponsor.objectives.map((o) => (
+                  <span key={o} className="chip chip-neutral">{config?.OBJECTIVES?.[o] || o}</span>
+                ))}
+              </div>
+            </>
+          ) : (
+            <EmptyState icon="💰" title="Set your sponsorship budget"
+              action={<Link className="btn btn-primary" to="/campus/restaurant/budget">Set budget</Link>}>
+              Tell us how much you want to spend per event so we can recommend events that fit.
             </EmptyState>
-          </Card>
-        </div>
+          )}
+        </Card>
       )}
+
+      <section className="campus-page">
+        <div className="section-head">
+          <h2 className="section-title">Recommended for you</h2>
+          <Link className="btn btn-outline btn-sm" to="/campus/events">Browse all events</Link>
+        </div>
+        {recommended.loading && <Card><Skeleton /></Card>}
+        {recommended.error && <Card><ErrorState message={recommended.error} onRetry={recommended.reload} /></Card>}
+        {recommended.data?.events.length === 0 && (
+          <Card>
+            <EmptyState icon="🎟️" title="No events fit your budget right now"
+              action={<Link className="btn btn-outline" to="/campus/events">See all events</Link>} />
+          </Card>
+        )}
+        {recommended.data?.events.length > 0 && (
+          <div className="card-grid">
+            {recommended.data.events.map((e) => <EventCard key={e.id} event={e} />)}
+          </div>
+        )}
+      </section>
     </div>
   );
 }

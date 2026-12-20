@@ -7,7 +7,7 @@
     "start": "node index.js",
     "dev": "node --watch index.js",
     "seed": "node seed.js && node seed.sponsorship.js",
-    "test": "node --test sponsorship/*.test.js && node smoke-test.js"
+    "test": "node --test sponsorship/*.test.js && node smoke-test.js && node sponsorship-smoke-test.js"
   },
   "dependencies": {
     "bcryptjs": "^2.4.3",

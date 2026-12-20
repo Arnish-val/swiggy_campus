@@ -151,6 +151,71 @@ export function Stepper({ steps, current, label = 'Progress' }) {
   );
 }
 
+/** Match score with its human-readable reasons as chips. */
+export function MatchScore({ match }) {
+  const tone = match.score >= 70 ? 'green' : match.score >= 45 ? 'amber' : 'neutral';
+  return (
+    <div className="match">
+      <span className={`match-score chip-${tone}`}>
+        <strong>{match.score}</strong>
+        <span>% match</span>
+      </span>
+      <ul className="chip-row" aria-label="Why this matches">
+        {match.reasons.map((r) => (
+          <li key={r} className="chip chip-neutral">
+            {r}
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+/** Approve / reject with an optional note (a note is required to reject). */
+export function DecisionBar({ onDecide, approveLabel = 'Approve', rejectLabel = 'Reject', compact = false, children }) {
+  const [note, setNote] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+
+  async function decide(approve) {
+    if (!approve && !note.trim()) {
+      setError('Add a note so they know what to fix');
+      return;
+    }
+    setBusy(true);
+    setError('');
+    try {
+      await onDecide(approve, note.trim());
+      setNote('');
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className={`decision ${compact ? 'decision-compact' : ''}`}>
+      {children}
+      <Field
+        label={compact ? 'Note' : 'Note (required to reject)'}
+        value={note}
+        onChange={(e) => setNote(e.target.value)}
+        error={error}
+        placeholder="Optional when approving"
+      />
+      <div className="decision-actions">
+        <Button size="sm" onClick={() => decide(true)} loading={busy}>
+          {approveLabel}
+        </Button>
+        <Button size="sm" variant="danger" onClick={() => decide(false)} disabled={busy}>
+          {rejectLabel}
+        </Button>
+      </div>
+    </div>
+  );
+}
+
 /* ---------- Toasts ---------- */
 
 const ToastContext = createContext(() => {});
