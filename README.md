@@ -7,7 +7,15 @@
 - **Node.js 18+**
 - **PostgreSQL 14+**
 
-## Setup
+## Run with Docker (one command)
+
+```bash
+docker compose up --build
+```
+
+Open http://localhost:8080. It starts PostgreSQL, the API and the web app, creates the database and loads demo data on the first run (never wipes an existing database). Demo logins are listed below. Settings (all optional) go in a `.env` file: see `.env.example`. Before any public deployment read [`docs/SECURITY.md`](docs/SECURITY.md) (production needs a real `JWT_SECRET` and `SEED_DEMO=false`).
+
+## Setup (without Docker)
 
 ### 1. Database & Backend (`server/`)
 
@@ -109,6 +117,10 @@ npm test
 cd ../client
 npm run build
 ```
+
+## Security
+
+Rate limiting, locked-down sign-up, input limits, security headers and the findings behind them: [`docs/SECURITY.md`](docs/SECURITY.md). Restaurants cannot self-register; an admin creates them with `node create-restaurant.js` (see the header of that file). Regression tests: `server/security-test.js`.
 
 ## Team Workflow
 

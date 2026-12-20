@@ -34,9 +34,12 @@ function str(value, max = 2000) {
 }
 
 /** Integer >= min, or null when missing / invalid. */
+const MAX_INT = 2000000000;
 function int(value, min = 0) {
   if (value === '' || value === null || value === undefined) return null;
   const n = Number(value);
+  // Database integers are 32-bit: anything larger would crash the query with a 500, so reject it as bad input.
+  if (Number.isInteger(n) && n > MAX_INT) throw httpError(400, 'That number is too large');
   return Number.isInteger(n) && n >= min ? n : null;
 }
 

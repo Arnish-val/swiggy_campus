@@ -22,7 +22,6 @@ export default function Login() {
   const [email, setEmail] = useState('');
   const [phone, setPhone] = useState('');
   const [password, setPassword] = useState('');
-  const [role, setRole] = useState('customer');
   const [error, setError] = useState('');
   const [submitting, setSubmitting] = useState(false);
 
@@ -41,7 +40,7 @@ export default function Login() {
       if (mode === 'login') {
         loggedInUser = await login(email, password);
       } else {
-        loggedInUser = await register({ name, email, phone, password, role });
+        loggedInUser = await register({ name, email, phone, password });
       }
 
       goAfterLogin(loggedInUser);
@@ -154,22 +153,14 @@ export default function Login() {
               minLength={6}
               value={password}
               onChange={(e) => setPassword(e.target.value)}
-              placeholder="Minimum 6 characters"
+              placeholder="8 to 72 characters" minLength={8} maxLength={72}
             />
           </div>
 
           {mode === 'register' && (
-            <div className="form-group">
-              <label htmlFor="auth-role">Account Type</label>
-              <select
-                id="auth-role"
-                value={role}
-                onChange={(e) => setRole(e.target.value)}
-              >
-                <option value="customer">Customer (Student)</option>
-                <option value="restaurant">Restaurant (Demo)</option>
-              </select>
-            </div>
+            <p className="muted small-text">
+              Sign-up creates a student account. Restaurants are added by the Swiggy Campus team.
+            </p>
           )}
 
           <button

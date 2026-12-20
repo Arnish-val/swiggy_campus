@@ -53,7 +53,7 @@ async function runTests() {
     const badReg = await api('POST', '/auth/register', null, {
       name: 'Sneaky', email: `ci_verifier_${Date.now()}@campus.com`, password: 'password123', role: 'verifier',
     });
-    assert.equal(badReg.status, 400, 'Self-registering as verifier must fail');
+    assert.equal(badReg.status, 403, 'Self-registering as verifier must fail');
 
     // 2. New organiser onboarding
     const reg = await api('POST', '/auth/register', null, {
